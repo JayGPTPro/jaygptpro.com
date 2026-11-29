@@ -621,11 +621,13 @@ src="https://www.facebook.com/tr?id=1392254213967766&ev=PageView&noscript=1"></n
   var phase = "";
   function tick(){
     var now = Date.now() + NOW_OFF, target, label, head, ph;
+    var BF_END = Date.parse("2026-11-28T00:00:00-05:00");
     if (now < BF){ ph = "pre"; target = BF; head = "Black<br>Friday"; label = "Until Black Friday starts"; }
-    else if (now < CM_START){ ph = "bf"; target = CM_START; head = "Black<br>Friday"; label = "Live now · Cyber Monday starts in"; }
+    else if (now < BF_END){ ph = "bf"; target = BF_END; head = "Black<br>Friday"; label = "Live now · Black Friday ends in"; }
+    else if (now < CM_START){ ph = "cm"; target = CM_END; head = "Cyber<br>Monday"; label = "Cyber Monday deals · end in"; }  // Jay 29.11: Cyber Monday from Saturday on
     else if (now < CM_END){ ph = "cm"; target = CM_END; head = "Cyber<br>Monday"; label = "Last day · deals end in"; }
     else { ph = "after"; target = now; head = "Cyber<br>Week"; label = "Cyber Monday is over. These deals are still live."; }
-    if (ph !== phase){ phase = ph; document.querySelector(".hero h1").innerHTML = head; $("clock").style.display = ph === "after" ? "none" : ""; }
+    if (ph !== phase){ phase = ph; document.querySelector(".hero h1").innerHTML = head; if (ph === "cm" || ph === "after") document.title = document.title.replace("Black Friday 2026", ph === "cm" ? "Cyber Monday 2026" : "Cyber Week 2026"); $("clock").style.display = ph === "after" ? "none" : ""; }
     $("clock-label").textContent = label;
     var s = Math.max(0, Math.floor((target - now)/1000));
     var v = { d: Math.floor(s/86400), h: Math.floor(s%86400/3600), m: Math.floor(s%3600/60), s: s%60 };
