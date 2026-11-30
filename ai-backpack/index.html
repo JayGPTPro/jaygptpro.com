@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI Backpack . a free Claude Code skill</title>
+<meta name="description" content="Pack your AI employee into one file you can paste into ChatGPT, Gemini or Claude.ai. A free Claude Code skill by Jay GPT Pro." />
+<meta property="og:title" content="Is your AI employee trapped inside Claude?" />
+<meta property="og:description" content="A free Claude Code skill that packs what your AI employee knows into one file any AI can use." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg-page: #f7f5f1;
+    --bg-card: #ffffff;
+    --bg-soft: #f1ede6;
+    --text-primary: #0a0a0c;
+    --text-secondary: #5c5660;
+    --text-tertiary: #9c9690;
+    --accent: #d97757;
+    --accent-vivid: #c4663e;
+    --green: #2f8f5b;
+    --border-soft: #e8e4dc;
+    --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { background: var(--bg-page); color: var(--text-primary); font-family: var(--font-display); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 0 20px; }
+
+  .topbar { display: flex; align-items: center; padding: 22px 20px; max-width: 760px; margin: 0 auto; }
+  .brand { display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.12em; color: var(--text-secondary); text-transform: uppercase; }
+  .brand .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+
+  .hero { text-align: center; padding: 36px 0 18px; }
+  .eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); margin-bottom: 18px; }
+  .bag { font-size: 58px; line-height: 1; margin-bottom: 18px; }
+  h1 { font-size: 46px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; margin-bottom: 18px; }
+  h1 .accent { color: var(--accent); }
+  .sub { font-size: 18px; color: var(--text-secondary); max-width: 580px; margin: 0 auto; }
+
+  .points { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 28px auto 0; max-width: 620px; }
+  .point { background: var(--bg-card); border: 1px solid var(--border-soft); border-radius: 10px; padding: 10px 16px; font-size: 14px; color: var(--text-secondary); }
+  .point b { color: var(--text-primary); }
+
+  .step { background: var(--bg-card); border: 1px solid var(--border-soft); border-radius: 18px; padding: 32px; margin-top: 24px; box-shadow: 0 4px 24px rgba(10,10,12,0.05); }
+  .step-label { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+  .step h2 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 10px; }
+  .step p { font-size: 16px; color: var(--text-secondary); }
+  .step p + p { margin-top: 10px; }
+
+  .codebox { position: relative; background: #141413; color: #f1f0ea; border-radius: 12px; padding: 18px 18px 18px 18px; margin-top: 18px; font-family: var(--font-mono); font-size: 13.5px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+  .codebox .url { color: #f0a989; }
+  .copy-btn { position: absolute; top: 10px; right: 10px; background: #2a2a28; color: #f1f0ea; border: 1px solid #3a3a37; border-radius: 8px; padding: 6px 12px; font-family: var(--font-mono); font-size: 12px; cursor: pointer; }
+  .copy-btn:hover { background: #3a3a37; }
+  .codebox.has-btn { padding-top: 46px; }
+  .cmd { display: inline-block; background: var(--bg-soft); border-radius: 8px; padding: 2px 8px; font-family: var(--font-mono); font-size: 15px; color: var(--text-primary); }
+  .manual { font-size: 14px !important; margin-top: 14px; }
+  .manual a { color: var(--accent-vivid); font-weight: 700; }
+
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
+  .col { background: var(--bg-soft); border-radius: 14px; padding: 18px; }
+  .col h3 { font-size: 16px; margin-bottom: 8px; }
+  .col.go h3 { color: var(--green); }
+  .col.stay h3 { color: var(--accent-vivid); }
+  .col ul { padding-left: 18px; font-size: 15px; color: var(--text-secondary); }
+  .col li { margin: 4px 0; }
+
+  .where { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+  .where div { background: var(--bg-soft); border-radius: 12px; padding: 14px; font-size: 14px; color: var(--text-secondary); }
+  .where b { display: block; color: var(--text-primary); font-size: 15px; margin-bottom: 2px; }
+
+  .faq { margin-top: 24px; }
+  .faq details { background: var(--bg-card); border: 1px solid var(--border-soft); border-radius: 12px; padding: 16px 20px; margin-top: 10px; }
+  .faq summary { font-weight: 700; cursor: pointer; font-size: 16px; }
+  .faq details p { color: var(--text-secondary); margin-top: 8px; font-size: 15px; }
+
+  footer { text-align: center; padding: 44px 20px 56px; color: var(--text-tertiary); font-size: 14px; }
+  footer a { color: var(--accent-vivid); font-weight: 700; text-decoration: none; }
+
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--text-primary); color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.on { opacity: 1; }
+
+  @media (max-width: 640px) {
+    h1 { font-size: 34px; }
+    .step { padding: 22px; }
+    .two, .where { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="topbar"><div class="brand"><span class="dot"></span>Jay GPT Pro . free skill</div></div>
+
+<main class="wrap">
+  <section class="hero">
+    <p class="eyebrow">AI Backpack . for Claude Code</p>
+    <div class="bag" aria-hidden="true">🎒</div>
+    <h1>Is your AI employee <span class="accent">trapped inside Claude?</span></h1>
+    <p class="sub">If Claude is down tomorrow, your AI employee is down with it. This free skill packs what your employee knows into one file you can paste into ChatGPT, Gemini or Claude.ai. Your backup AI knows your business in a minute.</p>
+    <div class="points">
+      <div class="point"><b>One command:</b> /ai-backpack</div>
+      <div class="point"><b>About a minute</b>, no interview</div>
+      <div class="point"><b>No passwords</b>, nothing private</div>
+    </div>
+  </section>
+
+  <section class="step" id="install">
+    <p class="step-label">Step 1 . Install</p>
+    <h2>Paste this into Claude Code</h2>
+    <p>Claude downloads the skill and puts it in the right folder for you.</p>
+    <div class="codebox has-btn"><button class="copy-btn" data-copy="install-text">Copy</button><span id="install-text">Install the AI Backpack skill for me. Download <span class="url">https://jaygptpro.com/ai-backpack/ai-backpack.zip</span>, unzip it, and move the ai-backpack folder into ~/.claude/skills so I get ~/.claude/skills/ai-backpack/SKILL.md.</span></div>
+    <p class="manual">Prefer to do it by hand? <a href="ai-backpack.zip" download>Download the zip</a>, unzip it, and put the <code>ai-backpack</code> folder inside <code>~/.claude/skills/</code>. Then open a new Claude Code session.</p>
+  </section>
+
+  <section class="step">
+    <p class="step-label">Step 2 . Run it</p>
+    <h2>Open your AI employee's folder and type <span class="cmd">/ai-backpack</span></h2>
+    <p>It reads your instructions, your skills and your notes, and writes one file: <b>BACKPACK.md</b>. Your business, how you like to work, how you write, and the tasks you ask for most, rewritten so any AI can follow them. It also keeps a backup copy of your instructions and skills.</p>
+    <p>No folder set up yet? It asks you 3 quick questions and builds the same file from your answers.</p>
+  </section>
+
+  <section class="step">
+    <p class="step-label">Step 3 . Make it ready before you need it</p>
+    <h2>Paste it into your backup AI, then test one real task</h2>
+    <p>Put the Backpack where your backup AI keeps instructions between chats:</p>
+    <div class="where">
+      <div><b>ChatGPT</b>a Project's instructions</div>
+      <div><b>Gemini</b>a Gem's instructions</div>
+      <div><b>Claude.ai</b>a Project's instructions</div>
+    </div>
+    <p style="margin-top:14px">The skill hands you one ready test task from your own work. If the answer sounds like your employee, you're covered.</p>
+  </section>
+
+  <section class="step">
+    <p class="step-label">The honest part</p>
+    <h2>What travels, and what stays behind</h2>
+    <p>The other AI gets the knowledge, not the hands. The skill tells you exactly which of your things stay behind, and what to do instead on a bad day.</p>
+    <div class="two">
+      <div class="col go">
+        <h3>Travels</h3>
+        <ul>
+          <li>Your business and products</li>
+          <li>How you like to work</li>
+          <li>How you write</li>
+          <li>Your most used tasks, as clear instructions</li>
+        </ul>
+      </div>
+      <div class="col stay">
+        <h3>Stays behind</h3>
+        <ul>
+          <li>Connections to email, calendar and apps</li>
+          <li>Scheduled routines</li>
+          <li>Skills that need files or tools on your computer</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="faq">
+    <details>
+      <summary>Is it safe?</summary>
+      <p>It never reads or copies passwords, API keys or tokens. It leaves out family, health, money figures and other private details. It changes nothing in your folder: it only writes a new folder called AI-Backpack. Read the file before you paste it anywhere.</p>
+    </details>
+    <details>
+      <summary>Do I need Claude Code?</summary>
+      <p>Yes, the skill runs in Claude Code, on Mac or Windows. The file it makes works in any AI.</p>
+    </details>
+    <details>
+      <summary>I have more than one AI employee.</summary>
+      <p>Run it in each employee's folder. Each one gets its own Backpack.</p>
+    </details>
+    <details>
+      <summary>My employee changed. Do I run it again?</summary>
+      <p>Yes. Run /ai-backpack again and it replaces the old file and backup.</p>
+    </details>
+  </section>
+</main>
+
+<footer>
+  <p>Built by Jay Margaliot. For more tips, insights and updates on AI for eCommerce, join the WhatsApp group:<br/><a href="https://chat.whatsapp.com/ILX65p1yWcaIG3c9WGHpTY">chat.whatsapp.com/ILX65p1yWcaIG3c9WGHpTY</a></p>
+</footer>
+<div class="toast" id="toast">Copied</div>
+
+<script>
+(function () {
+  function init() {
+    document.querySelectorAll('.copy-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var text = document.getElementById(btn.getAttribute('data-copy')).textContent;
+        var done = function () { var t = document.getElementById('toast'); t.classList.add('on'); setTimeout(function () { t.classList.remove('on'); }, 1400); };
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text).then(done, function () { fallback(text); done(); });
+        } else { fallback(text); done(); }
+      });
+    });
+  }
+  function fallback(text) {
+    var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+</script>
+</body>
+</html>
