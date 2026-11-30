@@ -19,6 +19,7 @@ export type Deps = {
   order: (sessionId: string) => Promise<Order | null>;                        // null: no such session
   manifest: () => Promise<Manifest>;                                           // the latest published kit
   sign: (paths: string[], seconds: number) => Promise<Record<string, string>>; // storage path -> signed url
+  log?: (sessionId: string, kind: "page" | "install") => Promise<void>;      // one record per served call (30.11, Fred 1c)
 };
 
 const CORS = {
@@ -51,8 +52,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const o = await deps.order(s);
   if (!o || !o.paid || !o.skill) return json({ error: "not found", message: "We could not find a kit for this code." }, 404);
   if (o.refunded) return json({ error: "refunded", message: "This order was refunded." }, 403);
-  const m = await deps.manifest();
   const wantFiles = url.searchParams.get("files") === "1";
+  // installs per code: never let a failed log stop the kit
+  if (deps.log) { try { await deps.log(s, wantFiles ? "install" : "page"); } catch (e) { console.error("christmas-kit log:", e); } }
+  const m = await deps.manifest();
   const paths = [m.kit, ...(wantFiles ? m.files.map((f) => f.p) : [])];
   const signed = await deps.sign(paths, SIGN_SECONDS);
   if (!signed[m.kit]) throw new Error("kit zip could not be signed: " + m.kit);

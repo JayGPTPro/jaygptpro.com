@@ -47,3 +47,16 @@ Deno.test("vault is true only for the Vault's shared session", async () => {
   const b = await (await handle(get("s=" + S), world({ vault: true }).deps)).json();
   assert(a.vault === false && b.vault === true, JSON.stringify([a.vault, b.vault]));
 });
+
+Deno.test("every served call is logged with the code and its kind; a failing log does not stop the kit", async () => {
+  const w = world(); const seen: string[] = [];
+  const d = { ...w.deps, log: (id: string, kind: string) => { seen.push(id + ":" + kind); return Promise.resolve(); } };
+  await handle(get("s=" + S), d); await handle(get("files=1&s=" + S), d);
+  assert(seen.join(",") === S + ":page," + S + ":install", seen.join(","));
+  const bad = { ...w.deps, log: () => Promise.reject(new Error("down")) };
+  const r = await handle(get("s=" + S), bad);
+  assert(r.status === 200, "kit still served when the log fails");
+  const none: string[] = []; const u = { ...w.deps, log: (id: string) => { none.push(id); return Promise.resolve(); } };
+  await handle(get("s=cs_live_" + "c".repeat(40)), u);
+  assert(none.length === 0, "an unknown code is not logged");
+});

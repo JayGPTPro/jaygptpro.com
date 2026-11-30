@@ -38,6 +38,11 @@ Deno.serve((req) =>
       if (!res.ok) throw new Error(`latest.json ${res.status}`);
       return await res.json();
     },
+    log: async (id, kind) => {
+      // one tiny object per call: calls/<kit code>/<time>-<kind>.json in the private bucket. Count installs with a list.
+      const t = new Date().toISOString();
+      await storage(`object/${BUCKET}/calls/${id}/${t.replace(/[:.]/g, "-")}-${kind}.json`, { method: "POST", body: JSON.stringify({ t, kind }) });
+    },
     sign: async (paths, seconds) => {
       const out: Record<string, string> = {};
       for (let i = 0; i < paths.length; i += 200) {
