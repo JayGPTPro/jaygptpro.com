@@ -68,11 +68,11 @@
 
   /* Steps on a cable */
   .steps { position: relative; padding: 16px 0 8px; border-top: 1px solid var(--rule); }
-  .steps::before { content: ""; position: absolute; left: 27px; top: 56px; bottom: 60px; width: 4px; border-radius: 2px; background: linear-gradient(to bottom, var(--claude) 0%, var(--claude) 38%, var(--codex) 52%, var(--codex) 100%); }
+  .steps::before { content: ""; position: absolute; left: 27px; top: 56px; bottom: 60px; width: 4px; border-radius: 2px; background: linear-gradient(to bottom, var(--claude) 0%, var(--claude) 26%, var(--codex) 36%, var(--codex) 100%); }
   .step { position: relative; display: grid; grid-template-columns: 58px 1fr; gap: 26px; padding: 32px 0; }
   .num { position: relative; z-index: 1; width: 58px; height: 58px; border-radius: 50%; background: var(--paper); border: 4px solid var(--claude); display: grid; place-items: center; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
-  .step.s2 .num { border-color: var(--codex); }
-  .step.s3 .num { border-color: var(--codex); background: var(--codex); color: #fff; }
+  .step.s2 .num, .step.s3 .num { border-color: var(--codex); }
+  .step.s4 .num { border-color: var(--codex); background: var(--codex); color: #fff; }
   .step .tag { font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 6px; }
   .step h2 { font-size: 30px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.1; margin-bottom: 10px; }
   .step p { font-size: 17px; color: var(--ink-2); max-width: 36em; }
@@ -194,11 +194,21 @@
     <div class="step s3">
       <div class="num">3</div>
       <div>
+        <p class="tag">Teach Claude once</p>
+        <h2>Save the shortcut</h2>
+        <p>Claude saves how to reach Codex in its instructions file. After this, you just say "use Codex".</p>
+        <div class="paste"><div class="paste-head"><span>Paste into Claude Code</span><button class="copy-btn" data-copy="teach-text">Copy</button></div><div class="paste-body" id="teach-text">Add this rule to my global CLAUDE.md (~/.claude/CLAUDE.md): When I say "use Codex", run the Codex CLI with codex exec --skip-git-repo-check. For an image, add --sandbox workspace-write, attach any reference photo with -i, and save the image in the current folder. For a review or a second opinion, add --sandbox read-only and show me what Codex said.</div></div>
+      </div>
+    </div>
+
+    <div class="step s4">
+      <div class="num">4</div>
+      <div>
         <p class="tag">Use it</p>
         <h2>Ask Claude to use Codex</h2>
         <p>Replace everything in <b>[brackets]</b>.</p>
-        <div class="paste"><div class="paste-head"><span>An image</span><button class="copy-btn" data-copy="p1">Copy</button></div><div class="paste-body" id="p1">Use the Codex CLI (codex exec --skip-git-repo-check --sandbox workspace-write, with -i for my photo) to make a product infographic. Photo: <i>[product-photo.jpg]</i>. Callouts: <i>[text 1]</i>; <i>[text 2]</i>; <i>[text 3]</i>; <i>[text 4]</i>. Keep the product looking like the photo. Save it as a PNG in this folder.</div></div>
-        <div class="paste"><div class="paste-head"><span>A second opinion on your writing</span><button class="copy-btn" data-copy="p2">Copy</button></div><div class="paste-body" id="p2">Use the Codex CLI (codex exec --skip-git-repo-check --sandbox read-only) to review this draft. Ask what is unclear, what is too long and what sounds like AI, then show me its notes. Draft: <i>[paste text]</i></div></div>
+        <div class="paste"><div class="paste-head"><span>An image</span><button class="copy-btn" data-copy="p1">Copy</button></div><div class="paste-body" id="p1">Use Codex to make a product infographic. Photo: <i>[product-photo.jpg]</i>. Callouts: <i>[text 1]</i>; <i>[text 2]</i>; <i>[text 3]</i>; <i>[text 4]</i>. Keep the product looking like the photo.</div></div>
+        <div class="paste"><div class="paste-head"><span>A second opinion on your writing</span><button class="copy-btn" data-copy="p2">Copy</button></div><div class="paste-body" id="p2">Use Codex to review this draft. Ask what is unclear, what is too long and what sounds like AI. Draft: <i>[paste text]</i></div></div>
         <div class="paste"><div class="paste-head"><span>A code review (in a git project)</span><button class="copy-btn" data-copy="p3">Copy</button></div><div class="paste-body" id="p3">/codex:review</div></div>
       </div>
     </div>
