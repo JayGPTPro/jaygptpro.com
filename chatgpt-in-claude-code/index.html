@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Your ChatGPT plan inside Claude Code . Jay GPT Pro</title>
+<meta name="description" content="How to connect Codex to Claude Code, so Claude can use your ChatGPT plan for images and second opinions. No API key." />
+<meta property="og:title" content="You already pay for ChatGPT. Let Claude Code use it." />
+<meta property="og:description" content="Images and second opinions from Codex, right inside Claude Code, on the ChatGPT plan you already have." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --paper: #f7f5f1;
+    --card: #ffffff;
+    --soft: #efeae1;
+    --ink: #0a0a0c;
+    --ink-2: #55505a;
+    --ink-3: #9c9690;
+    --claude: #d97757;
+    --claude-deep: #b95a36;
+    --codex: #0f9d7a;
+    --codex-deep: #0b7a5f;
+    --rule: #e4dfd5;
+    --screen: #141413;
+    --display: 'Bricolage Grotesque', system-ui, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { background: var(--paper); color: var(--ink); font-family: var(--display); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 0 24px; }
+  a { color: inherit; }
+
+  .topbar { display: flex; justify-content: space-between; align-items: center; padding: 22px 0; border-bottom: 1px solid var(--rule); font-family: var(--mono); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
+  .topbar b { color: var(--ink); font-weight: 700; }
+
+  /* Hero */
+  .hero { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 36px; align-items: center; padding: 56px 0 44px; }
+  .kicker { font-family: var(--mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--claude-deep); margin-bottom: 16px; }
+  h1 { font-size: 52px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.02; }
+  h1 em { font-style: normal; color: var(--claude); }
+  .lede { font-size: 18px; color: var(--ink-2); margin-top: 20px; max-width: 30em; }
+  .facts { list-style: none; margin-top: 24px; display: grid; gap: 8px; font-size: 15px; }
+  .facts li { display: flex; gap: 10px; align-items: baseline; }
+  .facts li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--codex); transform: translateY(-1px); }
+  .jump { display: inline-block; margin-top: 28px; background: var(--ink); color: #fff; text-decoration: none; font-weight: 700; font-size: 16px; padding: 13px 22px; border-radius: 10px; }
+  .jump:hover { background: #2a2a2e; }
+
+  .wire { width: 100%; height: auto; display: block; }
+  .wire .plug { animation: plug-in 0.5s cubic-bezier(.2,.8,.2,1) 0.5s both; }
+  .wire .lamp { animation: lamp-on 0.2s linear 1s both; }
+  @keyframes plug-in { from { transform: translateX(-30px); } to { transform: translateX(0); } }
+  @keyframes lamp-on { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .wire .plug, .wire .lamp { animation: none; } html { scroll-behavior: auto; } }
+
+  /* Plain sections */
+  .block { padding: 40px 0; border-top: 1px solid var(--rule); display: grid; grid-template-columns: 220px 1fr; gap: 36px; }
+  .block > h2 { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+  .block p { font-size: 17px; color: var(--ink-2); max-width: 36em; }
+  .block p + p { margin-top: 12px; }
+  .block p b, .block li b { color: var(--ink); }
+
+  .checks { list-style: none; display: grid; gap: 14px; }
+  .checks li { display: grid; grid-template-columns: 22px 1fr; gap: 12px; font-size: 16px; color: var(--ink-2); }
+  .checks li::before { content: ""; width: 18px; height: 18px; margin-top: 3px; border: 2px solid var(--ink); border-radius: 4px; background: var(--card); }
+
+  /* Steps on a cable */
+  .steps { position: relative; padding: 16px 0 8px; border-top: 1px solid var(--rule); }
+  .steps::before { content: ""; position: absolute; left: 27px; top: 56px; bottom: 60px; width: 4px; border-radius: 2px; background: linear-gradient(to bottom, var(--claude) 0%, var(--claude) 38%, var(--codex) 52%, var(--codex) 100%); }
+  .step { position: relative; display: grid; grid-template-columns: 58px 1fr; gap: 26px; padding: 32px 0; }
+  .num { position: relative; z-index: 1; width: 58px; height: 58px; border-radius: 50%; background: var(--paper); border: 4px solid var(--claude); display: grid; place-items: center; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+  .step.s2 .num { border-color: var(--codex); }
+  .step.s3 .num { border-color: var(--codex); background: var(--codex); color: #fff; }
+  .step .tag { font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 6px; }
+  .step h2 { font-size: 30px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.1; margin-bottom: 10px; }
+  .step p { font-size: 17px; color: var(--ink-2); max-width: 36em; }
+  .step p + p { margin-top: 10px; }
+  .cmd { background: var(--soft); border-radius: 6px; padding: 2px 7px; font-family: var(--mono); font-size: 0.88em; color: var(--ink); white-space: nowrap; }
+
+  /* Paste box */
+  .paste { margin-top: 16px; background: var(--screen); border-radius: 12px; overflow: hidden; }
+  .paste-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 10px 9px 16px; background: #1f1f1d; font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #a8a299; }
+  .copy-btn { flex: none; background: #f1f0ea; color: var(--ink); border: 0; border-radius: 7px; padding: 7px 14px; font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; cursor: pointer; min-width: 84px; }
+  .copy-btn:hover { background: #fff; }
+  .copy-btn.done { background: var(--codex); color: #fff; }
+  .paste-body { padding: 16px 18px 18px; font-family: var(--mono); font-size: 14px; line-height: 1.65; color: #f1f0ea; white-space: pre-wrap; word-break: break-word; }
+  .paste-body i { font-style: normal; color: #f0a989; }
+
+  .expect { margin-top: 14px; display: flex; gap: 12px; align-items: center; border: 1px solid var(--rule); background: var(--card); border-radius: 10px; padding: 12px 16px; font-size: 15px; color: var(--ink-2); }
+  .expect .ok { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--codex); display: grid; place-items: center; }
+  .expect code { font-family: var(--mono); font-size: 14px; color: var(--codex-deep); font-weight: 700; }
+
+  /* Notes and fixes */
+  .notes { list-style: none; display: grid; gap: 12px; }
+  .notes li { border-left: 4px solid var(--claude); background: var(--card); padding: 12px 16px; border-radius: 0 8px 8px 0; font-size: 16px; color: var(--ink-2); }
+  .fixes { display: grid; gap: 0; border: 1px solid var(--rule); border-radius: 12px; background: var(--card); overflow: hidden; }
+  .fix { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 18px; padding: 14px 18px; font-size: 15px; }
+  .fix + .fix { border-top: 1px solid var(--rule); }
+  .fix .see { font-weight: 700; }
+  .fix .do { color: var(--ink-2); }
+
+  .faq details { border-bottom: 1px solid var(--rule); padding: 14px 0; }
+  .faq details:first-child { padding-top: 0; }
+  .faq summary { font-weight: 700; cursor: pointer; font-size: 17px; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: "+"; font-family: var(--mono); color: var(--ink-3); }
+  .faq details[open] summary::after { content: "\2212"; }
+  .faq details p { margin-top: 8px; font-size: 16px; }
+
+  footer { border-top: 1px solid var(--rule); padding: 32px 0 56px; color: var(--ink-2); font-size: 15px; }
+  footer a { color: var(--claude-deep); font-weight: 700; text-decoration: none; }
+
+  @media (max-width: 760px) {
+    .hero { grid-template-columns: 1fr; padding: 36px 0 28px; gap: 24px; }
+    h1 { font-size: 38px; }
+    .block { grid-template-columns: 1fr; gap: 14px; padding: 30px 0; }
+    .step { grid-template-columns: 42px 1fr; gap: 14px; padding: 24px 0; }
+    .num { width: 42px; height: 42px; font-size: 19px; border-width: 3px; }
+    .steps::before { left: 19px; top: 44px; }
+    .step h2 { font-size: 24px; }
+    .fix { grid-template-columns: 1fr; gap: 4px; }
+    .paste-body { font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar"><span><b>Jay GPT Pro</b></span><span>Setup guide</span></div>
+
+  <section class="hero">
+    <div>
+      <p class="kicker">Your ChatGPT plan inside Claude Code</p>
+      <h1>You already pay for ChatGPT. <em>Let Claude Code use it.</em></h1>
+      <p class="lede">Claude Code can't make images. Codex, OpenAI's agent, can, and it runs on your ChatGPT plan. Connect them once, and Claude hands Codex the work.</p>
+      <ul class="facts">
+        <li>No API key</li>
+        <li>You stay in Claude Code</li>
+      </ul>
+      <a class="jump" href="#setup">Start the setup ↓</a>
+    </div>
+    <svg class="wire" viewBox="0 0 420 304" role="img" aria-label="Claude Code plugged into Codex, which runs on your ChatGPT plan">
+      <g class="plug">
+        <path d="M120 96 C 120 170, 250 120, 250 196" fill="none" stroke="#0a0a0c" stroke-width="6" stroke-linecap="round"/>
+        <rect x="236" y="190" width="28" height="34" rx="5" fill="#0a0a0c"/>
+        <rect x="242" y="222" width="5" height="12" fill="#0a0a0c"/>
+        <rect x="253" y="222" width="5" height="12" fill="#0a0a0c"/>
+      </g>
+      <rect x="20" y="20" width="200" height="84" rx="14" fill="#ffffff" stroke="#0a0a0c" stroke-width="3"/>
+      <circle cx="46" cy="62" r="8" fill="#d97757"/>
+      <text x="64" y="58" font-family="'Bricolage Grotesque', sans-serif" font-size="22" font-weight="800" fill="#0a0a0c">Claude Code</text>
+      <text x="64" y="80" font-family="'JetBrains Mono', monospace" font-size="11" fill="#55505a">you ask here</text>
+      <rect x="176" y="226" width="232" height="64" rx="14" fill="#ffffff" stroke="#0a0a0c" stroke-width="3"/>
+      <rect x="238" y="226" width="24" height="10" fill="#0a0a0c"/>
+      <circle class="lamp" cx="386" cy="248" r="6" fill="#0f9d7a"/>
+      <text x="200" y="262" font-family="'Bricolage Grotesque', sans-serif" font-size="22" font-weight="800" fill="#0a0a0c">Codex</text>
+      <text x="200" y="280" font-family="'JetBrains Mono', monospace" font-size="11" fill="#0b7a5f">on your ChatGPT plan</text>
+    </svg>
+  </section>
+
+  <section class="block">
+    <h2>What you need</h2>
+    <ul class="checks">
+      <li><span><b>Claude Code</b></span></li>
+      <li><span><b>A ChatGPT account.</b> Any plan works, including Free. A bigger plan gives you more usage.</span></li>
+      <li><span><b>Node.js 18.18 or later.</b> If you don't have it, ask Claude to install it.</span></li>
+    </ul>
+  </section>
+
+  <section class="steps" id="setup">
+    <div class="step s1">
+      <div class="num">1</div>
+      <div>
+        <p class="tag">Install the plugin</p>
+        <h2>Paste this into Claude Code</h2>
+        <p>It installs OpenAI's official Codex plugin.</p>
+        <div class="paste"><div class="paste-head"><span>Paste into Claude Code</span><button class="copy-btn" data-copy="install-text">Copy</button></div><div class="paste-body" id="install-text">Install the Codex plugin: run claude plugin marketplace add openai/codex-plugin-cc, then claude plugin install codex@openai-codex</div></div>
+        <p style="margin-top:14px">Then type <span class="cmd">/reload-plugins</span> and <span class="cmd">/codex:setup</span>. If Codex itself is missing, it offers to install it.</p>
+      </div>
+    </div>
+
+    <div class="step s2">
+      <div class="num">2</div>
+      <div>
+        <p class="tag">Sign in once</p>
+        <h2>Sign in with your ChatGPT account</h2>
+        <p>A browser window opens. Sign in with the account you use for ChatGPT.</p>
+        <div class="paste"><div class="paste-head"><span>Paste into Claude Code</span><button class="copy-btn" data-copy="login-text">Copy</button></div><div class="paste-body" id="login-text">Run codex login so I can sign in with my ChatGPT account. When I am done, run codex login status.</div></div>
+        <div class="expect"><span class="ok"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.4 2.4 4.6-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>You should see <code>Logged in using ChatGPT</code>.</span></div>
+      </div>
+    </div>
+
+    <div class="step s3">
+      <div class="num">3</div>
+      <div>
+        <p class="tag">Use it</p>
+        <h2>Ask Claude to use Codex</h2>
+        <p>Replace everything in <b>[brackets]</b>.</p>
+        <div class="paste"><div class="paste-head"><span>An image</span><button class="copy-btn" data-copy="p1">Copy</button></div><div class="paste-body" id="p1">Use the Codex CLI (codex exec --skip-git-repo-check --sandbox workspace-write, with -i for my photo) to make a product infographic. Photo: <i>[product-photo.jpg]</i>. Callouts: <i>[text 1]</i>; <i>[text 2]</i>; <i>[text 3]</i>; <i>[text 4]</i>. Keep the product looking like the photo. Save it as a PNG in this folder.</div></div>
+        <div class="paste"><div class="paste-head"><span>A second opinion on your writing</span><button class="copy-btn" data-copy="p2">Copy</button></div><div class="paste-body" id="p2">Use the Codex CLI (codex exec --skip-git-repo-check --sandbox read-only) to review this draft. Ask what is unclear, what is too long and what sounds like AI, then show me its notes. Draft: <i>[paste text]</i></div></div>
+        <div class="paste"><div class="paste-head"><span>A code review (in a git project)</span><button class="copy-btn" data-copy="p3">Copy</button></div><div class="paste-body" id="p3">/codex:review</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>Good to know</h2>
+    <ul class="notes">
+      <li>Codex uses your ChatGPT plan's usage limits. When you hit the limit, it stops until the limit resets.</li>
+      <li>Codex doesn't know what ChatGPT remembers about you. Put the context it needs in your request.</li>
+    </ul>
+  </section>
+
+  <section class="block">
+    <h2>If something goes wrong</h2>
+    <div class="fixes">
+      <div class="fix"><div class="see">The /codex commands don't show up</div><div class="do">Type <span class="cmd">/reload-plugins</span>, or open a new session.</div></div>
+      <div class="fix"><div class="see">Codex is missing and can't install</div><div class="do">Ask Claude to install Node.js, then run <span class="cmd">/codex:setup</span> again.</div></div>
+      <div class="fix"><div class="see">Codex says it needs a newer version</div><div class="do">Ask Claude to run npm install -g @openai/codex@latest.</div></div>
+      <div class="fix"><div class="see">The browser didn't open for the sign-in</div><div class="do">Ask Claude for the sign-in link, and open it yourself.</div></div>
+      <div class="fix"><div class="see">The status says "API key"</div><div class="do">Ask Claude to run codex logout, then sign in again with your ChatGPT account.</div></div>
+    </div>
+  </section>
+
+  <footer>
+    <p>Built by Jay Margaliot. For more tips, insights and updates on AI for eCommerce, join the WhatsApp group: <a href="https://chat.whatsapp.com/ILX65p1yWcaIG3c9WGHpTY">chat.whatsapp.com/ILX65p1yWcaIG3c9WGHpTY</a></p>
+  </footer>
+</div>
+
+<script>
+(function () {
+  function fallback(text) {
+    var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+  }
+  function init() {
+    document.querySelectorAll('.copy-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var text = document.getElementById(btn.getAttribute('data-copy')).textContent;
+        var done = function () {
+          btn.textContent = 'Copied'; btn.classList.add('done');
+          setTimeout(function () { btn.textContent = 'Copy'; btn.classList.remove('done'); }, 1500);
+        };
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text).then(done, function () { fallback(text); done(); });
+        } else { fallback(text); done(); }
+      });
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+</script>
+</body>
+</html>
