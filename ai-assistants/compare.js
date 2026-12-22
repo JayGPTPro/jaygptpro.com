@@ -1,9 +1,18 @@
-// Detailed comparison and questionnaire. Checked against official pages on December 22, 2026.
-// Cell = [status, note]. y Yes, l Limited, p Depends on plan, u Not verified, n No (only when the vendor says so), '' plain text.
+// Detailed comparison. Checked against official pages on December 22, 2026.
 // One table: assistants across the top, features down the side.
 // Row = [feature, line under it, cells, 1 if it also goes on the image]. Cell = [status, short label, note shown when the row opens].
 // y Yes, n No (only when the company says so), u not confirmed in its official pages, l Yes with a catch, t plain text.
 const order=['duet','dot','grok','muse','instinct']
+// id, name, short name, starting price, when to pick it, access note
+const assistants=[
+['duet','Claude Duet','Duet','$20/mo','You want a separate channel for each role in your business.',''],
+['dot','ChatGPT Dot','Dot','$20/mo','You already plan your projects in ChatGPT.',''],
+['grok','Grok Bot','Grok Bot','$30/mo','You want to know what people say about your brand on X and Reddit.',''],
+['muse','Muse','Muse','Free','You want to start for free, or talk to it in WhatsApp.','Limited test'],
+['instinct','Instinct','Instinct','Free','You’d rather text it like a person.','Waitlist']
+].map(([id,name,short,price,pick,note])=>({id,name,short,price,pick,note}))
+// The rows everyone sees first. The rest open with the button under the table.
+const main=['Starting price','Who can get it','More than one assistant','WhatsApp','Calls businesses for you','Messages you first','Repeating tasks','Asks before it acts']
 const rows=[
 ['At a glance'],
 ['Made by','',[['t','Anthropic'],['t','OpenAI'],['t','SpaceXSI'],['t','Meta'],['t','Spear Street Technology']]],
@@ -42,37 +51,3 @@ const rows=[
 const cellWords={y:'Yes',n:'No',u:'Couldn’t confirm',l:'',t:'',s:''}
 const cell=c=>c[0]==='t'?'<b class="plain">'+c[1]+'</b>':c[0]==='s'?'<span class="say">'+c[1]+'</span>':
  (c[0]==='l'?'':'<i class="m '+c[0]+'" role="img" aria-label="'+cellWords[c[0]]+'"></i>')+(c[1]?'<span class="'+(c[0]==='l'?'pill':'tiny')+'">'+c[1]+'</span>':'')
-// Questionnaire. Points are fixed and shown to the reader. Nothing here favors one product by default.
-const questions=[
- {id:'have',title:'Which of these do you already pay for?',hint:'Choose all that apply.',multi:true,options:[
-  ['claude','Claude Pro or higher',{duet:3},'you already pay for Claude'],
-  ['chatgpt','ChatGPT Plus or higher',{dot:3},'you already pay for ChatGPT'],
-  ['x','X Premium or higher',{grok:3},'you already pay for X Premium'],
-  ['none','None of these',{muse:1,instinct:1},'you can start for free']]},
- {id:'use',title:'What would you use it for?',hint:'Choose one.',options:[
-  ['biz','My business',{duet:1,dot:1,grok:1,muse:1},'it connects to business apps'],
-  ['me','My personal life',{muse:1,instinct:1},'many of its own examples are everyday personal tasks'],
-  ['both','Both',{},'']]},
- {id:'need',title:'What matters most to you?',hint:'Choose up to two.',multi:true,max:2,options:[
-  ['watch','Watching my email and calendar',{duet:2,dot:2,muse:2,instinct:2,grok:1},'it can keep an eye on your email and calendar'],
-  ['social','Tracking what people say on X and Reddit',{grok:3},'it can follow public conversations on X and Reddit'],
-  ['roles','A separate assistant for each role',{grok:2,duet:2,muse:1},'you can keep each role separate'],
-  ['projects','Longer projects with files',{duet:2,dot:2,grok:2},'it has its own cloud computer for longer work'],
-  ['calls','Making phone calls for me',{grok:2,muse:2,instinct:1},'it can call businesses for you'],
-  ['free','Starting for free',{muse:3,instinct:2},'you can start for free']]},
- {id:'where',title:'Where would you rather talk to it?',hint:'Choose one.',options:[
-  ['any','In an app, on my phone or computer',{},''],
-  ['text','In my text messages',{instinct:3},'it works over text messages'],
-  ['wa','In WhatsApp',{muse:3},'it works in WhatsApp'],
-  ['slack','In Slack',{grok:2,dot:2},'you can message it from Slack']]}
-]
-// Ties go to the lower starting price, then alphabetical order.
-const tieOrder=['muse','instinct','dot','duet','grok']
-function score(answers){
- const total=Object.fromEntries(order.map(i=>[i,{points:0,why:[]}]))
- questions.forEach(q=>(answers[q.id]||[]).forEach(v=>{
-  const o=q.options.find(x=>x[0]===v)
-  Object.entries(o[2]).forEach(([id,n])=>{total[id].points+=n;total[id].why.push([n,o[3]])})
- }))
- return tieOrder.map(id=>({id,points:total[id].points,why:total[id].why.sort((a,b)=>b[0]-a[0]).map(w=>w[1])})).sort((a,b)=>b.points-a.points)
-}
