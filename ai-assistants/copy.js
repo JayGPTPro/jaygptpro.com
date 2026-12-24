@@ -10,6 +10,6 @@ document.addEventListener('click',async e=>{
   try{ok=document.execCommand('copy')}catch{}
   if(ok)sel.removeAllRanges()
  }
- box.textContent=ok?'Prompt copied':'Text selected. Use Copy on your device.'
+ {const say=ok?'Prompt copied':'Text selected. Use Copy on your device.';box.textContent=(globalThis.HE||{})[say]||say}
  box.classList.add('on');clearTimeout(notifyTimer);notifyTimer=setTimeout(()=>box.classList.remove('on'),2500)
 })

@@ -1,3 +1,4 @@
+const tr=s=>(globalThis.HE||{})[s]||s
 // Setup guide: shows one step at a time. Without JavaScript all the steps stay open on the page.
 const $=id=>document.getElementById(id),steps=[...document.querySelectorAll('.step')],rail=[...document.querySelectorAll('.rail a')]
 let at=0
@@ -8,7 +9,7 @@ function show(i,move){
  rail.forEach((a,k)=>{k===at?a.setAttribute('aria-current','step'):a.removeAttribute('aria-current');a.classList.toggle('done',k<at)})
  const last=at===steps.length-1
  $('back').hidden=!at
- $('next').lastChild.textContent=last?'Try the test':'Next'
+ $('next').lastChild.textContent=tr(last?'Try the test':'Next')
  if(move){
   const y=document.querySelector('.rail').getBoundingClientRect().top+scrollY-12
   if(scrollY>y||move==='jump')scrollTo(0,y)
