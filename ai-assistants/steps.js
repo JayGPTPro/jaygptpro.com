@@ -9,7 +9,7 @@ function show(i,move){
  rail.forEach((a,k)=>{k===at?a.setAttribute('aria-current','step'):a.removeAttribute('aria-current');a.classList.toggle('done',k<at)})
  const last=at===steps.length-1
  $('back').hidden=!at
- $('next').lastChild.textContent=tr(last?'Try the test':'Next')
+ $('next').lastChild.textContent=tr(last?'Back to the comparison':'Next')
  if(move){
   const y=document.querySelector('.rail').getBoundingClientRect().top+scrollY-12
   if(scrollY>y||move==='jump')scrollTo(0,y)
@@ -18,7 +18,7 @@ function show(i,move){
 }
 const go=i=>{history.pushState(null,'','#step-'+(i+1));show(i,true)}
 $('back').onclick=()=>go(at-1)
-$('next').onclick=()=>{if(at===steps.length-1)location.href='../#test';else go(at+1)}
+$('next').onclick=()=>{if(at===steps.length-1)location.href='../#compare';else go(at+1)}
 rail.forEach((a,i)=>a.onclick=e=>{if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();go(i)})
 const fromHash=()=>{const m=location.hash.match(/^#step-(\d)$/);return m?m[1]-1:0}
 addEventListener('popstate',()=>show(fromHash(),true))
