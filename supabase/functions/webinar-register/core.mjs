@@ -2,6 +2,10 @@
 // Plain JavaScript with everything passed in, so the tests and the Supabase function run the same file.
 const MAX_BODY = 8 * 1024;
 const EMAIL = /^[^\s@"<>(),;:\\]+@[^\s@"<>(),;:\\]+\.[^\s@"<>(),;:\\]{2,}$/;
+// Jay's rule for every webinar: no sign-ups from Pakistan. Zoom's own block can't see visitors of our form.
+// The country is the one Cloudflare sees for the connection. The time zone also catches some VPNs.
+const BLOCKED_COUNTRIES = new Set(['PK']);
+const BLOCKED_ZONES = new Set(['Asia/Karachi']);
 const UTM = ['source', 'medium', 'campaign', 'content', 'term'];
 
 class HttpError extends Error {
@@ -103,6 +107,10 @@ export async function handle(req, { config, register, store, originOk, allow = (
     /** @type {any} */ let data;
     try { data = JSON.parse(raw); } catch { throw new HttpError(400, 'bad_json'); }
     const str = (/** @type {unknown} */ v) => (typeof v === 'string' ? v.trim() : '');
+
+    const country = (req.headers.get('cf-ipcountry') || '').toUpperCase();
+    log(`country ${/^[A-Z0-9]{2}$/.test(country) ? country : 'missing'}`);
+    if (BLOCKED_COUNTRIES.has(country) || BLOCKED_ZONES.has(str(data?.tz))) throw new HttpError(403, 'region');
 
     // People never see this field. A bot that fills it gets a normal looking answer and nothing happens.
     if (str(data?.website)) return send(200, { ok: true });

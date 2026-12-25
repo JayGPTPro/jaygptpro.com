@@ -50,6 +50,16 @@ test('another site, or the deploy probe with no origin, gets 401', async () => {
   assert.equal(r.status, 401); assert.equal(r.headers.get('access-control-allow-origin'), null);
   const p = await handle(new Request('https://x.test/', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } }), s.deps); assert.equal(p.status, 401);
 });
+test('no sign-ups from Pakistan, by connection or by device time zone', async () => {
+  const s = setup();
+  for (const [change, headers] of [[{}, { 'cf-ipcountry': 'PK' }], [{ tz: 'Asia/Karachi' }, { 'cf-ipcountry': 'US' }]]) {
+    const r = await s.post({ ...good, ...change }, headers);
+    assert.equal(r.status, 403); assert.deepEqual(r.body, { error: 'region' });
+  }
+  assert.equal(s.calls.length + s.rows.length, 0);
+  assert.equal((await s.post({ ...good, tz: 'Asia/Kolkata' }, { 'cf-ipcountry': 'IN' })).status, 200);
+  assert.equal((await s.post({ ...good, zoomId: '111', tz: 7 })).status, 200);
+});
 test('visitor limit', async () => {
   const s = setup({ allow: makeLimiter(2) }); await s.post(good); await s.post(good); assert.equal((await s.post(good)).status, 429);
 });

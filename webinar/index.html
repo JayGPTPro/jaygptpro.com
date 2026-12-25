@@ -144,12 +144,13 @@ function start(open){
     if(!W.endpoint)out={ok:true,preview:true};
     else try{
       const r=await fetch(W.endpoint,{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(20000),
-        body:JSON.stringify({zoomId:s.zoomId,firstName:name,email:mail,website:$("trap").value,utm})});
+        body:JSON.stringify({zoomId:s.zoomId,firstName:name,email:mail,website:$("trap").value,utm,tz:Intl.DateTimeFormat().resolvedOptions().timeZone})});
       status=r.status;out=await r.json();
     }catch{}
     reset();
     if(!out.ok){
       if(out.error==="bad_email")return fail("Please check your email address.",email);
+      if(out.error==="region")return fail("Registration isn’t available in your region.");
       if(out.error==="full")return fail("This date is full. Please choose another one.");
       if(out.error==="closed")return fail("Registration for this date is closed.");
       if(status===429)return fail("Too many tries. Please wait a few minutes.",null,s);
