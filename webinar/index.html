@@ -31,6 +31,7 @@ legend{padding:0;margin-bottom:10px;font-weight:600}
 .day:has(:focus-visible){outline:3px solid var(--light);outline-offset:3px}
 .day b{display:block;font-weight:600;line-height:1.35}
 .day small{display:block;font-size:14px;color:var(--soft);margin-top:3px}
+#zone{font-size:14px;color:var(--soft);margin-top:10px}
 .one .day{border-color:var(--line);background:none;cursor:default}.one input{display:none}
 .field{display:block;margin-bottom:14px}
 .field span{display:block;font-weight:600;margin-bottom:6px}
@@ -56,7 +57,7 @@ a{color:var(--light)}
   <div id="open">
     <h1 id="title">Learn Claude Duet and How to Build Your Amazon AI Team</h1>
     <form id="form" novalidate hidden>
-      <fieldset><legend id="pick">Choose your preferred date</legend><div id="dates"></div></fieldset>
+      <fieldset><legend id="pick">Choose your preferred date</legend><div id="dates"></div><p id="zone" hidden></p></fieldset>
       <label class="field"><span>First name</span><input id="first" name="given-name" autocomplete="given-name" maxlength="64" required aria-describedby="err"></label>
       <label class="field"><span>Email address</span><input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="128" required aria-describedby="err"></label>
       <div class="trap" aria-hidden="true"><input id="trap" name="website" tabindex="-1" autocomplete="off"></div>
@@ -78,6 +79,10 @@ const f=(d,o,z)=>new Intl.DateTimeFormat("en-US",{...o,timeZone:z}).format(d);
 const T={hour:"numeric",minute:"2-digit"},D={weekday:"long",month:"long",day:"numeric"};
 const day=(s,o=D)=>f(new Date(s.start),o,NY),hour=s=>f(new Date(s.start),T,NY)+" ET";
 const local=s=>{const d=new Date(s.start);return f(d,{...D,...T})===f(d,{...D,...T},NY)?"":(f(d,D)===f(d,D,NY)?f(d,T):f(d,{weekday:"short",...T})).replace(/\s([AP]M)/,"\u00a0$1")};
+const zone=s=>{
+  const z=Intl.DateTimeFormat().resolvedOptions().timeZone||"",city=/^(Etc|UTC|GMT)/.test(z)?"":z.split("/").pop().replace(/_/g," ");
+  let name="";try{name=new Intl.DateTimeFormat("en-US",{timeZoneName:"longGeneric"}).formatToParts(new Date(s.start)).find(p=>p.type==="timeZoneName").value}catch{}
+  return name&&city&&!name.includes(city)?name+" ("+city+")":name||city};
 
 let W;
 try{const r=await fetch("webinar.json",{cache:"no-cache"});if(!r.ok)throw 0;W=await r.json()}
@@ -98,6 +103,7 @@ function start(open){
     l.append(r,b,m);$("dates").append(l);
   });
   if(open.length===1){$("dates").classList.add("one");$("pick").textContent="Date"}
+  const z=open.some(local)&&zone(open[0]);if(z){$("zone").textContent="Your time zone: "+z;$("zone").hidden=false}
   $("fine").textContent=W.minutes+" minutes on Zoom. No Claude Duet account required.";$("form").hidden=false;
 
   const q=new URLSearchParams(location.search),utm={};
