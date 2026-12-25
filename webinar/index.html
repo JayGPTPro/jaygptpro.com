@@ -47,6 +47,11 @@ a{color:var(--light)}
 #err{color:#ffc4b3;margin-top:16px}
 .fine{font-size:15px;color:var(--soft);margin-top:20px}
 #done p{font-size:19px;color:var(--soft);margin-bottom:16px}#done b{color:#fff;font-weight:600}
+.cal{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
+.cal b{grid-column:1/-1}
+.btn{display:flex;align-items:center;justify-content:center;min-height:52px;padding:8px 12px;border:2px solid var(--line);border-radius:14px;color:#fff;font-weight:600;font-size:16px;text-align:center;text-decoration:none}
+.btn:hover{border-color:var(--light)}
+#wa{margin-top:22px}
 [hidden]{display:none!important}
 @media(max-width:560px){main{padding:20px}h1{margin:8px 0 18px}.kick,legend{font-size:16px}.fine{margin-top:16px}}
 </style>
@@ -71,6 +76,8 @@ a{color:var(--light)}
     <p id="when"></p>
     <p id="mail"></p>
     <p id="join" hidden><a id="link" target="_blank" rel="noopener">Your personal Zoom link</a></p>
+    <div class="cal"><b>Add to your calendar</b><a class="btn" id="gcal" target="_blank" rel="noopener">Google Calendar</a><a class="btn" id="ics" download="webinar.ics">Apple or Outlook</a></div>
+    <a class="btn" id="wa" target="_blank" rel="noopener" hidden>Join our WhatsApp group</a>
   </div>
 </main>
 <script type="module">
@@ -92,6 +99,15 @@ if(W){
   const open=W.sessions.filter(s=>+new Date(s.start)+W.minutes*6e4>Date.now());
   if(!open.length)$("fine").textContent="This webinar is over.";
   else start(open);
+}
+
+function calendar(s,link){
+  const z=d=>d.toISOString().replace(/[-:]|\.\d+/g,""),a=new Date(s.start),e=new Date(+a+W.minutes*6e4);
+  const name=W.title+" (live with Jay Margaliot)",note=link?"Your personal Zoom link: "+link:"Your personal link is in the email from Zoom.";
+  $("gcal").href="https://calendar.google.com/calendar/render?"+new URLSearchParams({action:"TEMPLATE",text:name,dates:z(a)+"/"+z(e),details:note,location:link||"Zoom"});
+  const t=x=>x.replace(/[\\;,]/g,"\\$&"),fold=l=>l.replace(/.{70}(?=.)/g,"$&\r\n ");
+  const ics=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Jay GPT Pro//Webinar//EN","BEGIN:VEVENT","UID:"+s.zoomId+"@jaygptpro.com","DTSTAMP:"+z(new Date()),"DTSTART:"+z(a),"DTEND:"+z(e),"SUMMARY:"+t(name),"DESCRIPTION:"+t(note),"LOCATION:"+t(link||"Zoom"),"BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+t(name),"TRIGGER:-PT15M","END:VALARM","END:VEVENT","END:VCALENDAR",""].map(fold).join("\r\n");
+  $("ics").href=URL.createObjectURL(new Blob([ics],{type:"text/calendar"}));
 }
 
 function start(open){
@@ -146,6 +162,8 @@ function start(open){
       :out.already?"Look for Zoom’s email at "+mail+". Can’t find it? Write to info@jaygptpro.com."
       :"Zoom is sending your link to "+mail+". Check spam if it doesn’t arrive.";
     if(/^https:\/\/([\w-]+\.)*zoom\.us\//.test(out.joinUrl||"")){$("link").href=out.joinUrl;$("join").hidden=false}
+    calendar(s,$("join").hidden?"":out.joinUrl);
+    if(/^https:\/\/chat\.whatsapp\.com\/\w+/.test(W.whatsapp||"")){$("wa").href=W.whatsapp;$("wa").hidden=false}
     $("open").hidden=true;$("done").hidden=false;$("yes").focus();
     if(!out.preview&&!out.already){window.gtag?.("event","generate_lead",{method:"webinar"});window.fbq?.("track","CompleteRegistration")}
   });
