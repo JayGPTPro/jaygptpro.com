@@ -1,7 +1,7 @@
 // node --test. Zoom, the database and the site are all stand-ins. Nothing here leaves this computer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handle, makeConfig, makeLimiter, makeZoom } from './core.mjs';
+import { handle, inPakistan, makeConfig, makeLimiter, makeZoom } from './core.mjs';
 
 const SITE = 'https://jaygptpro.com', later = new Date(Date.now() + 864e5).toISOString(), past = new Date(Date.now() - 864e5).toISOString();
 const CONFIG = { minutes: 60, sessions: [{ start: later, zoomId: '111' }, { start: later, zoomId: '222' }, { start: past, zoomId: '333' }, { start: later, zoomId: '' }] };
@@ -52,13 +52,17 @@ test('another site, or the deploy probe with no origin, gets 401', async () => {
 });
 test('no sign-ups from Pakistan, by connection or by device time zone', async () => {
   const s = setup();
-  for (const [change, headers] of [[{}, { 'cf-ipcountry': 'PK' }], [{ tz: 'Asia/Karachi' }, { 'cf-ipcountry': 'US' }]]) {
+  for (const [change, headers] of [[{}, { 'x-forwarded-for': '39.32.0.9, 10.0.0.1' }], [{ tz: 'Asia/Karachi' }, { 'x-forwarded-for': '8.8.8.8' }]]) {
     const r = await s.post({ ...good, ...change }, headers);
     assert.equal(r.status, 403); assert.deepEqual(r.body, { error: 'region' });
   }
   assert.equal(s.calls.length + s.rows.length, 0);
-  assert.equal((await s.post({ ...good, tz: 'Asia/Kolkata' }, { 'cf-ipcountry': 'IN' })).status, 200);
+  assert.equal((await s.post({ ...good, tz: 'Asia/Kolkata' }, { 'x-forwarded-for': '8.8.8.8' })).status, 200);
   assert.equal((await s.post({ ...good, zoomId: '111', tz: 7 })).status, 200);
+});
+test('address check: edges of ranges, IPv6, and odd input', () => {
+  for (const ip of ['14.1.104.0', '14.1.107.255', '::ffff:14.1.104.7', '2001:dd8:1c::1', '2001:0dd8:001c:ffff:1:2:3:4', '39.32.0.9:443']) assert.equal(inPakistan(ip), true, ip);
+  for (const ip of ['14.1.103.255', '14.1.108.0', '2001:dd8:1d::1', '::1', '', 'unknown', '999.1.1.1', '1:2:3', '8.8.8.8', '1::2::3']) assert.equal(inPakistan(ip), false, ip);
 });
 test('visitor limit', async () => {
   const s = setup({ allow: makeLimiter(2) }); await s.post(good); await s.post(good); assert.equal((await s.post(good)).status, 429);

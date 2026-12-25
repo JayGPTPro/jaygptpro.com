@@ -1,12 +1,40 @@
 // Webinar registration: checks what the page sent, registers the person in Zoom, then keeps a record.
 // Plain JavaScript with everything passed in, so the tests and the Supabase function run the same file.
+import { PK4, PK6 } from './pk.mjs';
+
 const MAX_BODY = 8 * 1024;
 const EMAIL = /^[^\s@"<>(),;:\\]+@[^\s@"<>(),;:\\]+\.[^\s@"<>(),;:\\]{2,}$/;
 // Jay's rule for every webinar: no sign-ups from Pakistan. Zoom's own block can't see visitors of our form.
-// The country is the one Cloudflare sees for the connection. The time zone also catches some VPNs.
-const BLOCKED_COUNTRIES = new Set(['PK']);
+// The visitor's address is checked against pk.mjs. The device's time zone also catches some VPNs.
 const BLOCKED_ZONES = new Set(['Asia/Karachi']);
 const UTM = ['source', 'medium', 'campaign', 'content', 'term'];
+
+/** An address as a number, or null. @param {string} ip @returns {{ v: 4 | 6, n: bigint } | null} */
+function parseIp(ip) {
+  const v4 = ip.toLowerCase().replace(/^::ffff:(?=\d+\.)/, '').match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?::\d+)?$/);
+  if (v4) {
+    const parts = v4.slice(1).map(Number);
+    return parts.some((p) => p > 255) ? null : { v: 4, n: parts.reduce((n, p) => n * 256n + BigInt(p), 0n) };
+  }
+  const halves = ip.replace(/^\[|\].*$/g, '').split('::');
+  if (halves.length > 2 || !ip.includes(':')) return null;
+  const [head, tail] = [halves[0], halves[1] ?? ''].map((h) => (h ? h.split(':') : []));
+  const gap = 8 - head.length - tail.length;
+  if (halves.length === 1 ? gap !== 0 : gap < 1) return null;
+  const all = [...head, ...Array(gap).fill('0'), ...tail];
+  if (!all.every((p) => /^[0-9a-f]{1,4}$/i.test(p))) return null;
+  return { v: 6, n: all.reduce((n, p) => n * 65536n + BigInt(`0x${p}`), 0n) };
+}
+const RANGES = [...PK4, ...PK6].map((c) => {
+  const [net, bits] = c.split('/'), a = /** @type {{ v: 4 | 6, n: bigint }} */ (parseIp(net));
+  const shift = BigInt((a.v === 4 ? 32 : 128) - Number(bits));
+  return { v: a.v, shift, n: a.n >> shift };
+});
+/** @param {string} ip */
+export function inPakistan(ip) {
+  const a = parseIp(ip.trim());
+  return a !== null && RANGES.some((r) => r.v === a.v && a.n >> r.shift === r.n);
+}
 
 class HttpError extends Error {
   /** @param {number} status @param {string} code */
@@ -108,9 +136,9 @@ export async function handle(req, { config, register, store, originOk, allow = (
     try { data = JSON.parse(raw); } catch { throw new HttpError(400, 'bad_json'); }
     const str = (/** @type {unknown} */ v) => (typeof v === 'string' ? v.trim() : '');
 
-    const country = (req.headers.get('cf-ipcountry') || '').toUpperCase();
-    log(`country ${/^[A-Z0-9]{2}$/.test(country) ? country : 'missing'}`);
-    if (BLOCKED_COUNTRIES.has(country) || BLOCKED_ZONES.has(str(data?.tz))) throw new HttpError(403, 'region');
+    const ips = (req.headers.get('x-forwarded-for') || '').split(',').map((x) => x.trim()).filter(Boolean);
+    if (!ips.length || !parseIp(ips[0])) log('visitor address missing');
+    if (ips.some(inPakistan) || BLOCKED_ZONES.has(str(data?.tz))) throw new HttpError(403, 'region');
 
     // People never see this field. A bot that fills it gets a normal looking answer and nothing happens.
     if (str(data?.website)) return send(200, { ok: true });
