@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Free Live Webinar: Learn Claude Duet and How to Build Your Amazon AI Team</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A free live webinar for Amazon sellers with Jay Margaliot.">
+<meta name="robots" content="noindex">
+<meta property="og:title" content="Learn Claude Duet and How to Build Your Amazon AI Team">
+<meta property="og:description" content="A free live webinar with Jay Margaliot.">
+<meta name="theme-color" content="#0C1F21">
+<link rel="icon" href="assets/icon.svg">
+<style>
+@font-face{font-family:Chillax;font-weight:600;src:url(assets/chillax-600.woff2);font-display:swap}
+@font-face{font-family:Figtree;font-weight:400;src:url(assets/figtree-400.woff2);font-display:swap}
+@font-face{font-family:Figtree;font-weight:600;src:url(assets/figtree-600.woff2);font-display:swap}
+:root{color-scheme:dark;--deep:#0C1F21;--green:#20373B;--teal:#519CAB;--light:#C3E7F1;--yel:#FFC64F;--soft:#c9dadd;--line:#6d8c92}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--deep);color:#fff;font:400 17px/1.5 Figtree,system-ui,sans-serif}
+main{min-height:100vh;min-height:100svh;width:min(100%,608px);margin:auto;padding:32px 24px;display:flex;flex-direction:column;justify-content:center}
+p{margin:0;text-wrap:pretty}
+.kick{font-weight:600;color:var(--light)}
+h1{font:600 clamp(31px,5.4vw,50px)/1.06 Chillax,Figtree,sans-serif;letter-spacing:-.02em;margin:10px 0 26px;text-wrap:balance}
+h1:focus{outline:0}
+fieldset{border:0;margin:0 0 18px;padding:0}
+legend{padding:0;margin-bottom:10px;font-weight:600}
+#dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.day{position:relative;display:block;padding:13px 14px;border:2px solid var(--line);border-radius:16px;cursor:pointer}
+.day input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.day:has(:checked){border-color:var(--yel);background:var(--green)}
+.day:has(:focus-visible){outline:3px solid var(--light);outline-offset:3px}
+.day b{display:block;font-weight:600;line-height:1.35}
+.day small{display:block;font-size:14px;color:var(--soft);margin-top:3px}
+.one .day{border-color:var(--line);background:none;cursor:default}.one input{display:none}
+.field{display:block;margin-bottom:14px}
+.field span{display:block;font-weight:600;margin-bottom:6px}
+.field input{width:100%;height:52px;padding:0 16px;border:2px solid var(--line);border-radius:14px;background:var(--deep);color:#fff;font:inherit}
+.field input:focus{outline:3px solid var(--light);outline-offset:2px}
+.field input[aria-invalid=true]{border-color:#ffab91}
+.trap{position:absolute;left:-9999px}
+button{width:100%;min-height:58px;margin-top:6px;border:0;border-radius:16px;background:var(--yel);color:var(--deep);font:600 19px/1.2 Figtree,sans-serif;box-shadow:0 5px 0 var(--teal);cursor:pointer}
+button:hover{transform:translateY(2px);box-shadow:0 3px 0 var(--teal)}
+button:disabled{opacity:.7;cursor:progress}
+button:focus-visible,a:focus-visible{outline:3px solid var(--light);outline-offset:3px}
+a{color:var(--light)}
+#err{color:#ffc4b3;margin-top:16px}
+.fine{font-size:15px;color:var(--soft);margin-top:20px}
+#done p{font-size:19px;color:var(--soft);margin-bottom:16px}#done b{color:#fff;font-weight:600}
+[hidden]{display:none!important}
+@media(max-width:560px){main{padding:20px}h1{margin:8px 0 18px}.kick,legend{font-size:16px}.fine{margin-top:16px}}
+</style>
+</head>
+<body>
+<main>
+  <p class="kick">Free Live Webinar with Jay Margaliot</p>
+  <div id="open">
+    <h1 id="title">Learn Claude Duet and How to Build Your Amazon AI Team</h1>
+    <form id="form" novalidate hidden>
+      <fieldset><legend id="pick">Choose your preferred date</legend><div id="dates"></div></fieldset>
+      <label class="field"><span>First name</span><input id="first" name="given-name" autocomplete="given-name" maxlength="64" required aria-describedby="err"></label>
+      <label class="field"><span>Email address</span><input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="128" required aria-describedby="err"></label>
+      <div class="trap" aria-hidden="true"><input id="trap" name="website" tabindex="-1" autocomplete="off"></div>
+      <button id="go">Register Now</button>
+      <p id="err" role="alert" hidden></p>
+    </form>
+    <p class="fine" id="fine"></p>
+  </div>
+  <div id="done" hidden>
+    <h1 tabindex="-1" id="yes">You’re registered</h1>
+    <p id="when"></p>
+    <p id="mail"></p>
+    <p id="join" hidden><a id="link" target="_blank" rel="noopener">Your personal Zoom link</a></p>
+  </div>
+</main>
+<script type="module">
+const $=id=>document.getElementById(id),NY="America/New_York";
+const f=(d,o,z)=>new Intl.DateTimeFormat("en-US",{...o,timeZone:z}).format(d);
+const T={hour:"numeric",minute:"2-digit"},D={weekday:"long",month:"long",day:"numeric"};
+const day=(s,o=D)=>f(new Date(s.start),o,NY),hour=s=>f(new Date(s.start),T,NY)+" ET";
+const local=s=>{const d=new Date(s.start);return f(d,{...D,...T})===f(d,{...D,...T},NY)?"":(f(d,D)===f(d,D,NY)?f(d,T):f(d,{weekday:"short",...T})).replace(/\s([AP]M)/,"\u00a0$1")};
+
+let W;
+try{const r=await fetch("webinar.json",{cache:"no-cache"});if(!r.ok)throw 0;W=await r.json()}
+catch{$("fine").textContent="The dates didn’t load. Please refresh the page."}
+if(W){
+  if(W.title)$("title").textContent=W.title;
+  const open=W.sessions.filter(s=>+new Date(s.start)+W.minutes*6e4>Date.now());
+  if(!open.length)$("fine").textContent="This webinar is over.";
+  else start(open);
+}
+
+function start(open){
+  open.forEach((s,i)=>{
+    const l=document.createElement("label"),r=document.createElement("input"),b=document.createElement("b"),m=document.createElement("small");
+    l.className="day";r.type="radio";r.name="session";r.value=i;r.checked=!i;
+    b.append(day(s,{weekday:"long"})+",",document.createElement("br"),day(s,{month:"long",day:"numeric"}));
+    m.append(hour(s));const mine=local(s);if(mine)m.append(document.createElement("br"),"Your time: "+mine);
+    l.append(r,b,m);$("dates").append(l);
+  });
+  if(open.length===1){$("dates").classList.add("one");$("pick").textContent="Date"}
+  $("fine").textContent=W.minutes+" minutes on Zoom. No Claude Duet account required.";$("form").hidden=false;
+
+  const q=new URLSearchParams(location.search),utm={};
+  for(const k of ["source","medium","campaign","content","term"]){const v=q.get("utm_"+k);if(v)utm[k]=v.slice(0,100)}
+
+  const fail=(text,field,s)=>{
+    const e=$("err");e.textContent=text;
+    if(s?.zoomLink){const a=document.createElement("a");a.href=s.zoomLink;a.textContent="Register on Zoom instead";e.append(" ",a)}
+    e.hidden=false;if(field){field.setAttribute("aria-invalid","true");field.focus()}
+  };
+  $("form").addEventListener("submit",async ev=>{
+    ev.preventDefault();
+    const first=$("first"),email=$("email"),go=$("go");
+    $("err").hidden=true;for(const x of [first,email])x.removeAttribute("aria-invalid");
+    const s=open[+new FormData($("form")).get("session")||0];
+    const name=first.value.trim(),mail=email.value.trim();
+    if(!name)return fail("Please enter your first name.",first);
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail))return fail("Please check your email address.",email);
+    go.disabled=true;go.textContent="Registering…";
+    const reset=()=>{go.disabled=false;go.textContent="Register Now"};
+    let status=0,out={};
+    if(!W.endpoint)out={ok:true,preview:true};
+    else try{
+      const r=await fetch(W.endpoint,{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(20000),
+        body:JSON.stringify({zoomId:s.zoomId,firstName:name,email:mail,website:$("trap").value,utm})});
+      status=r.status;out=await r.json();
+    }catch{}
+    reset();
+    if(!out.ok){
+      if(out.error==="bad_email")return fail("Please check your email address.",email);
+      if(out.error==="full")return fail("This date is full. Please choose another one.");
+      if(out.error==="closed")return fail("Registration for this date is closed.");
+      if(status===429)return fail("Too many tries. Please wait a few minutes.",null,s);
+      return fail("Something went wrong. Please try again.",null,s);
+    }
+    $("yes").textContent=out.preview?"Preview only":out.already?"You’re already registered":"You’re registered";
+    const mine=local(s);
+    $("when").replaceChildren(Object.assign(document.createElement("b"),{textContent:day(s)+" at "+hour(s)}),mine?" ("+mine+" your time)":"");
+    $("mail").textContent=out.preview?"This is where people see their confirmation. Nothing was sent to Zoom."
+      :out.already?"Look for Zoom’s email at "+mail+". Can’t find it? Write to info@jaygptpro.com."
+      :"Zoom is sending your link to "+mail+". Check spam if it doesn’t arrive.";
+    if(/^https:\/\/([\w-]+\.)*zoom\.us\//.test(out.joinUrl||"")){$("link").href=out.joinUrl;$("join").hidden=false}
+    $("open").hidden=true;$("done").hidden=false;$("yes").focus();
+    if(!out.preview&&!out.already){window.gtag?.("event","generate_lead",{method:"webinar"});window.fbq?.("track","CompleteRegistration")}
+  });
+}
+</script>
+</body>
+</html>
