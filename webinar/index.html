@@ -46,14 +46,13 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--light);outline-offs
 a{color:var(--light)}
 #err{color:#ffc4b3;margin-top:16px}
 .fine{font-size:15px;color:var(--soft);margin-top:20px}
-#done p{font-size:17px;color:var(--soft);margin-bottom:12px}#done h1{margin-bottom:20px}#done b{color:#fff;font-weight:600}
+#done p{font-size:17px;color:var(--soft);margin-bottom:12px}#done h1{margin-bottom:20px;white-space:pre-line}#done b{color:#fff;font-weight:600}
 .cal{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
 .cal b{grid-column:1/-1}
 .btn{display:flex;align-items:center;justify-content:center;min-height:52px;padding:8px 12px;border:2px solid var(--line);border-radius:14px;color:#fff;font-weight:600;font-size:16px;text-align:center;text-decoration:none}
 .btn:hover{border-color:var(--light)}
 #next{margin:0 0 30px;padding:20px;border-radius:20px;background:var(--green)}
-#next h2{font:600 23px/1.2 Figtree,sans-serif;margin:0 0 6px}
-#next p{font-size:17px;margin-bottom:16px}
+#next p{font-size:20px;line-height:1.4;font-weight:600;color:#fff;margin-bottom:16px}
 #wa{display:flex;align-items:center;justify-content:center;gap:10px;min-height:60px;padding:8px 14px;border-radius:16px;background:var(--yel);color:var(--deep);font-weight:600;font-size:19px;line-height:1.2;text-align:center;text-decoration:none;box-shadow:0 5px 0 var(--teal)}
 #wa:hover{transform:translateY(2px);box-shadow:0 3px 0 var(--teal)}
 #wa svg{flex:none;width:24px;height:24px}
@@ -79,8 +78,7 @@ a{color:var(--light)}
   <div id="done" hidden>
     <h1 tabindex="-1" id="yes">You’re registered</h1>
     <section id="next" hidden>
-      <h2>Next step: join our WhatsApp group</h2>
-      <p>Get updates about Claude Duet and the webinar.</p>
+      <p>Join our WhatsApp group for Claude Duet tips and webinar updates.</p>
       <a id="wa" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Z"/><path d="M8 10.5h8M8 14h5" stroke-linecap="round"/></svg>Join the WhatsApp Group</a>
     </section>
     <p id="when"></p>
@@ -165,15 +163,16 @@ function start(open){
       if(status===429)return fail("Too many tries. Please wait a few minutes.",null,s);
       return fail("Something went wrong. Please try again.",null,s);
     }
-    $("yes").textContent=out.preview?"Preview only":out.already?"You’re already registered":"Great, you’re registered!";
+    const group=/^https:\/\/chat\.whatsapp\.com\/\w+/.test(W.whatsapp||"");
+    $("yes").textContent=out.preview?"Preview only":out.already?"You’re already registered":group?"You’re in!\nOne more step:":"You’re registered";
     const mine=local(s);
-    $("when").replaceChildren(Object.assign(document.createElement("b"),{textContent:day(s)+" at "+hour(s)}),mine?" ("+mine+" your time)":"");
+    $("when").replaceChildren("You’re registered for ",Object.assign(document.createElement("b"),{textContent:day(s)+" at "+hour(s)}),mine?" ("+mine+" your time)":"");
     $("mail").textContent=out.preview?"This is where people see their confirmation. Nothing was sent to Zoom."
       :out.already?"Look for Zoom’s email at "+mail+". Can’t find it? Write to info@jaygptpro.com."
       :"Zoom is sending your link to "+mail+". Check spam if it doesn’t arrive.";
     if(/^https:\/\/([\w-]+\.)*zoom\.us\//.test(out.joinUrl||"")){$("link").href=out.joinUrl;$("join").hidden=false}
     calendar(s,$("join").hidden?"":out.joinUrl);
-    if(/^https:\/\/chat\.whatsapp\.com\/\w+/.test(W.whatsapp||"")){$("wa").href=W.whatsapp;$("next").hidden=false}
+    if(group){$("wa").href=W.whatsapp;$("next").hidden=false}
     $("open").hidden=true;$("done").hidden=false;$("yes").focus();
     if(!out.preview&&!out.already){window.gtag?.("event","generate_lead",{method:"webinar"});window.fbq?.("track","CompleteRegistration")}
   });
