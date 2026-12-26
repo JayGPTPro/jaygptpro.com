@@ -5,6 +5,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CALENDLY_URI = /^https:\/\/api\.calendly\.com\/[\w\-./]{1,300}$/;
 const MAX_BODY = 64 * 1024;
 const TOLERANCE_S = 180;
+// Pages opened before 2026-12-26 don't ask for an email. Until this moment they can still send what they have.
+const OLD_PAGES_UNTIL = Date.parse('2026-12-28T00:00:00Z');
 
 class HttpError extends Error {
   /** @param {number} status @param {string} code */
@@ -48,10 +50,10 @@ export function makeLimiter(max = 20, windowMs = 10 * 60 * 1000) {
 
 /**
  * @param {Request} req
- * @param {{ store: any, webhookKey?: string, originOk: (origin: string | null) => boolean, allow?: (who: string) => boolean, log?: (line: string) => void }} deps
+ * @param {{ store: any, webhookKey?: string, originOk: (origin: string | null) => boolean, allow?: (who: string) => boolean, log?: (line: string) => void, now?: () => number }} deps
  * @returns {Promise<Response>}
  */
-export async function handle(req, { store, webhookKey = '', originOk, allow = () => true, log = console.log }) {
+export async function handle(req, { store, webhookKey = '', originOk, allow = () => true, log = console.log, now = Date.now }) {
   const route = new URL(req.url).pathname.replace(/\/+$/, '').split('/').pop();
   const origin = req.headers.get('origin');
   /** @type {Record<string, string>} */
@@ -93,10 +95,11 @@ export async function handle(req, { store, webhookKey = '', originOk, allow = ()
 
     if (route === 'submissions') {
       if (!UUID.test(data?.requestKey || '')) throw new HttpError(422, 'invalid');
-      const r = validateAnswers(data.answers);
+      const oldPage = !data.formVersion && now() < OLD_PAGES_UNTIL;
+      const r = validateAnswers(data.answers, { oldPage });
       if (r.ineligible) throw new HttpError(422, 'not_eligible');
       if (!r.ok) throw new HttpError(422, 'invalid');
-      return send(200, { id: await store.save(data.requestKey, FORM_VERSION, r.answers) });
+      return send(200, { id: await store.save(data.requestKey, oldPage ? '2026-12-23.2' : FORM_VERSION, r.answers) });
     }
     if (route === 'booking-report') {
       const { submissionId, inviteeUri, eventUri } = data || {};

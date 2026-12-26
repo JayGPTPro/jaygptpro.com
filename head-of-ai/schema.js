@@ -1,8 +1,8 @@
 // The questions, the copy and the rules. The browser and the server both use this file.
-export const FORM_VERSION = '2026-12-23.2';
+export const FORM_VERSION = '2026-12-26.1';
 export const CALENDLY_URL = 'https://calendly.com/jaygptpro-info/meeting-with-jay';
 export const INELIGIBLE = ['wholesale_only', 'arbitrage_only'];
-export const LIMITS = { name: 200, other: 500, story: 5000 };
+export const LIMITS = { name: 200, email: 254, other: 500, story: 5000 };
 
 const o = (id, label) => ({ id, label });
 const OTHER = o('other', 'Other');
@@ -36,8 +36,8 @@ export const QUESTIONS = [
     options: [
       o('under_1', 'Less than a year'), o('1_2', '1–2 years'), o('3_5', '3–5 years'),
       o('6_10', '6–10 years'), o('over_10', 'More than 10 years') ] },
-  { id: 'revenue', step: 3, n: 4, type: 'single', layout: 'pairs',
-    title: 'What’s your approximate annual revenue in USD?', help: 'Include sales across all channels.',
+  { id: 'revenue', step: 3, n: 4, type: 'single', layout: 'pairs', required: true,
+    title: 'What’s your approximate annual revenue in USD?', help: 'Required · Include sales across all channels.',
     options: [
       o('under_500k', 'Under $500K'), o('500k_1m', '$500K to under $1M'),
       o('1m_3m', '$1M to under $3M'), o('3m_5m', '$3M to under $5M'),
@@ -106,7 +106,11 @@ export const STEPS = [
 ];
 
 export const MESSAGES = {
-  required: 'Choose your business model to continue.',
+  business_model: 'Choose your business model to continue.',
+  full_name: 'Add your name to continue.',
+  email: 'Add your email to continue.',
+  email_format: 'Check your email address. It should look like name@example.com.',
+  revenue: 'Choose your approximate revenue to continue.',
   max3: 'Choose up to three. Deselect one to add another.',
 };
 
@@ -122,8 +126,12 @@ export const COUNTRIES = CODES
   .map((code) => ({ code, name: names.of(code), alias: ALIASES[code] || '' }))
   .sort((a, b) => a.name.localeCompare(b.name, 'en'));
 
-/** Turns whatever was posted into a clean record, or into a list of the fields that are wrong. */
-export function validateAnswers(input) {
+const EMAIL = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>.]{2,}$/;
+
+/** Turns whatever was posted into a clean record, or into a list of the fields that are wrong.
+ * `oldPage`: sent from a page opened before name, email and revenue became required.
+ * @param {any} input @param {{ oldPage?: boolean }} [options] */
+export function validateAnswers(input, { oldPage = false } = {}) {
   const errors = [];
   const src = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
   const answers = {};
@@ -138,6 +146,9 @@ export function validateAnswers(input) {
   };
 
   answers.full_name = text('full_name', LIMITS.name);
+  answers.email = text('email', LIMITS.email);
+  if (answers.email && !EMAIL.test(answers.email)) errors.push('email');
+  if (!oldPage) for (const key of ['full_name', 'email']) if (!answers[key]) errors.push(key);
   answers.country = text('country', 2);
   if (answers.country && !CODES.includes(answers.country)) errors.push('country');
 
@@ -150,7 +161,7 @@ export function validateAnswers(input) {
       if (v == null || v === '') answers[q.id] = null;
       else if (typeof v === 'string' && ids.includes(v)) answers[q.id] = v;
       else { answers[q.id] = null; errors.push(q.id); }
-      if (q.required && !answers[q.id] && !errors.includes(q.id)) errors.push(q.id);
+      if (q.required && !answers[q.id] && !(oldPage && q.step > 1)) errors.push(q.id);
       picked = answers[q.id] ? [answers[q.id]] : [];
     } else {
       if (v == null) picked = [];

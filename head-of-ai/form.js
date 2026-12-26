@@ -1,4 +1,4 @@
-import { CALENDLY_URL, COUNTRIES, INELIGIBLE, LIMITS, MESSAGES, QUESTIONS, STEPS } from './schema.js';
+import { CALENDLY_URL, COUNTRIES, FORM_VERSION, INELIGIBLE, LIMITS, MESSAGES, QUESTIONS, STEPS, validateAnswers } from './schema.js?v=2026-12-26.1';
 
 const WIDGET = 'https://assets.calendly.com/assets/external/widget.js';
 const WHATSAPP = 'https://chat.whatsapp.com/ILX65p1yWcaIG3c9WGHpTY';
@@ -27,6 +27,9 @@ const h = (tag, props = {}, ...kids) => {
   return el;
 };
 const eligible = () => answers.business_model && !INELIGIBLE.includes(answers.business_model);
+const stepOf = (key) => QUESTIONS.find((q) => q.id === key)?.step || 2;
+/** What still has to be filled in or fixed. Same rules as the server. */
+const problems = () => validateAnswers(answers).errors;
 
 /* ---------- Questions ---------- */
 
@@ -91,10 +94,12 @@ function question(q) {
 
 /* ---------- Contact fields ---------- */
 
-function field(key, label, props) {
-  const input = h('input', { id: key, ...props, oninput: () => { answers[key] = input.value; } });
+function field(key, label, help, props) {
+  const err = h('p', { class: 'err', id: `${key}-err`, role: 'alert' });
+  const input = h('input', { id: key, ...props, 'aria-required': 'true', 'aria-describedby': `${key}-help ${key}-err`,
+    oninput: () => { answers[key] = input.value; err.textContent = ''; input.removeAttribute('aria-invalid'); } });
   input.value = answers[key] || '';
-  return h('div', { class: 'f' }, h('label', { for: key, text: label }), input);
+  return h('div', { class: 'f', id: `q-${key}` }, h('label', { for: key, text: label }), input, h('p', { class: 'help', id: `${key}-help`, text: help }), err);
 }
 
 function countryField() {
@@ -158,7 +163,8 @@ function stepScreen(n) {
   const err = h('p', { class: 'err', role: 'alert' });
   const next = h('button', { class: 'btn', type: 'submit', text: n === 4 ? 'Continue to scheduling' : 'Continue' });
   const contact = n === 2 && h('div', { class: 'fields' },
-    field('full_name', 'Full name', { type: 'text', autocomplete: 'name', maxlength: LIMITS.name }),
+    field('full_name', 'Full name', 'Required', { type: 'text', autocomplete: 'name', maxlength: LIMITS.name }),
+    field('email', 'Email', 'Required · Only so I can get back to you about this. I won’t add you to my email list.', { type: 'email', autocomplete: 'email', maxlength: LIMITS.email, spellcheck: 'false', autocapitalize: 'off' }),
     countryField());
   const form = h('form', { novalidate: true, onsubmit: (e) => { e.preventDefault(); submitStep(n, form, next, err); } },
     contact, ...QUESTIONS.filter((q) => q.step === n).map(question),
@@ -169,19 +175,23 @@ function stepScreen(n) {
     h('div', { class: 'progress' }, h('span', { text: `Step ${n} of 4` }),
       h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Progress', 'aria-valuemin': 0, 'aria-valuemax': 4, 'aria-valuenow': n, 'aria-valuetext': `Step ${n} of 4` }, fill)),
     h('h1', { tabindex: -1, text: STEPS[n].title }),
-    n === 2 && h('p', { class: 'lead', text: 'Everything from here on is optional.' }),
+    n === 4 && h('p', { class: 'lead', text: 'Everything on this step is optional.' }),
     form);
 }
 
 function submitStep(n, form, button, err) {
-  if (n === 1) {
-    if (!answers.business_model) {
-      form.querySelector('.q .err').textContent = MESSAGES.required;
-      form.querySelector('input').focus();
-      return;
+  const wrong = problems().filter((key) => stepOf(key) === n);
+  if (wrong.length) {
+    for (const key of wrong) {
+      const box = form.querySelector(`#q-${key}`);
+      box.querySelector('.err').textContent = MESSAGES[key === 'email' && answers.email?.trim() ? 'email_format' : key];
+      box.querySelector('input[aria-required]')?.setAttribute('aria-invalid', 'true');
     }
-    go(eligible() ? 2 : 'ended');
-  } else if (n === 2) go(3);
+    form.querySelector(`#q-${wrong[0]} input`).focus();
+    return;
+  }
+  if (n === 1) go(eligible() ? 2 : 'ended');
+  else if (n === 2) go(3);
   else if (n === 3) go(4);
   else save(form, button, err);
 }
@@ -196,7 +206,7 @@ async function save(form, button, err) {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), 15000);
   try {
-    const r = await fetch(`${API}/submissions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: stop.signal, body: JSON.stringify({ requestKey, answers }) });
+    const r = await fetch(`${API}/submissions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: stop.signal, body: JSON.stringify({ requestKey, formVersion: FORM_VERSION, answers }) });
     if (!r.ok) throw new Error('save failed');
     submissionId = (await r.json()).id;
     button.textContent = 'Continue to scheduling';
@@ -254,6 +264,7 @@ async function loadCalendly(box, frame) {
     if (mine !== calendlyBox) return;
     const prefill = {};
     if (answers.full_name?.trim()) prefill.name = answers.full_name.trim();
+    if (answers.email?.trim()) prefill.email = answers.email.trim();
     window.Calendly.initInlineWidget({ url: CALENDLY_URL, parentElement: box, resize: true, prefill, utm: { utmContent: submissionId } });
     box.querySelector('iframe')?.setAttribute('title', 'Calendly');
   } catch {
@@ -291,6 +302,9 @@ function allowed(to) {
   if (!answers.business_model) return 1;
   if (!eligible()) return to === 'ended' ? to : 1;
   if (to === 'ended') return 1;
+  // The browser's forward button must not jump over a step that still needs an answer.
+  const first = Math.min(...problems().map(stepOf));
+  if (first < (to === 'booking' ? 5 : to)) return first;
   if (to === 'booking' && !submissionId) return 4;
   return to;
 }
