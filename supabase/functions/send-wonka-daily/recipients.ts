@@ -17,8 +17,8 @@ export const SEND_TO_TYPES = ["paid", "family", "admin", "free"];
 //
 // primary_email chains, and the address at the END of that chain has no row in
 // wonka_r1 at all. So every row in the chain was dropped as "an alias", and the
-// canonical row they pointed at did not exist to be kept. Ted Cheron, $497, and
-// j_toshack, both silently unreachable. Nothing errored. The count just read 51.
+// canonical row they pointed at did not exist to be kept. Two paying
+// customers, both silently unreachable. Nothing errored. The count just read 51.
 //
 // So: group rows into humans by following the chain to its root, then pick ONE
 // address per human that actually EXISTS as a row. Never drop a human because
@@ -26,6 +26,7 @@ export const SEND_TO_TYPES = ["paid", "family", "admin", "free"];
 export type Row = {
   email: string; customer_type: string | null; primary_email: string | null;
   welcome_email_sent_at: string | null; created_at: string | null;
+  addon_donna?: boolean | null;
 };
 
 export // Grouping addresses into people is a CONNECTED COMPONENTS problem, not a walk.
@@ -147,4 +148,15 @@ export function readyAtGroup(p: Person): number {
     .map((t) => Date.parse(String(t)))
     .filter((n) => Number.isFinite(n));
   return created.length ? Math.min(...created) : NaN;
+}
+
+/** Does this person own Donna on ANY of their addresses?
+ *
+ *  Asked of the whole cluster, not of one row, and that is the point. Eight people
+ *  today carry addon_donna on one address and not on another, so a single-row answer
+ *  is wrong for them. The portal cannot do better, because RLS hands a signed-in
+ *  customer exactly their own row; this runs on the service key and sees all of them,
+ *  so the email side gets the question right even while the portal is still guessing. */
+export function groupHasDonna(p: Person): boolean {
+  return p.all.some((r) => r.addon_donna === true);
 }

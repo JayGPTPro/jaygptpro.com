@@ -23,14 +23,28 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { EMAILS } from "./emails.ts";
-import { resolveGroups, readyAtGroup, type Row, type Person } from "./recipients.ts";
+import { resolveGroups, readyAtGroup, groupHasDonna, type Row, type Person } from "./recipients.ts";
 import { nyDateAtHour } from "./nytime.ts";
-import { ROUNDS, scheduleFor } from "./calendar.ts";
+import { ROUNDS, scheduleFor, weeklyCal, DAY_HOUR, type RoundCal } from "./calendar.ts";
+import { fillWeekly, lateSupportReady } from "./weekly.ts";
+// Wonka is EVERGREEN from 12.10.2026: a cohort every Monday, id wonka_wk_YYYY_MM_DD.
+// Their ten dates come from cohort-calendar.js beside this file, a COPY of
+// jaygptpro.com/wonka-bootcamp/cohort-calendar.js (the file the portal opens days from
+// and the sales page shows). The Supabase bundler refuses imports from jaygptpro.com,
+// so it cannot be fetched by URL. test/weekly_test.ts fails if the copy drifts.
+import "./cohort-calendar.js";
+const WonkaCalendar = (globalThis as any).WonkaCalendar;
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const resendKey = Deno.env.get("RESEND_API_KEY")!;
-const sharedSecret = Deno.env.get("FORM_SYNC_SECRET") || "";
+// EDGE_SHARED_SECRET, not FORM_SYNC_SECRET. FORM_SYNC_SECRET's value was public in
+// admin.html, so on 16.9.2026 every gated function moved to this one and the old
+// name was rotated to a retired random value. This file was written before that
+// migration and still said FORM_SYNC_SECRET; deploying it on 19.9 put the old name
+// back and the cron started answering 401 within the quarter hour. Nothing was sent
+// while it was wrong, because a 401 is the function refusing before it does anything.
+const sharedSecret = Deno.env.get("EDGE_SHARED_SECRET") || "";
 
 const FROM_EMAIL = "Jay Margaliot <info@jaygptpro.com>";
 const REPLY_TO = "info@jaygptpro.com";
@@ -87,8 +101,23 @@ function json(body: unknown, status = 200) {
   });
 }
 
+/** A fixed round's own copy, or for a weekly cohort the shared template with that
+ *  cohort's dates filled in. */
+function emailFor(round: string, id: string) {
+  const fixed = EMAILS[round]?.[id];
+  if (fixed) return fixed;
+  if (round === "weekly" || !WonkaCalendar?.isEvergreenId(round)) return null;   // never the raw template
+  const tpl = EMAILS.weekly?.[id];
+  return tpl ? fillWeekly(tpl, WonkaCalendar.days(WonkaCalendar.startFromId(round))) : null;
+}
+
+function shiftDate(dateStr: string, days: number): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
 async function sendOne(to: string, round: string, id: string) {
-  const e = EMAILS[round]?.[id];
+  const e = emailFor(round, id);
   if (!e) return { ok: false, error: `unknown email ${round}/${id}` };
   try {
     const res = await fetch("https://api.resend.com/emails", {
@@ -130,7 +159,7 @@ Deno.serve(async (req: Request) => {
     const round = url.searchParams.get("round") || "wonka_r1";
     const id = url.searchParams.get("id") || "";
     const to = url.searchParams.get("to") || "";
-    if (!EMAILS[round]?.[id] || !to) {
+    if (!emailFor(round, id) || !to) {
       return json({ error: "preview needs a known round, a known id and a to address",
                     rounds: Object.keys(EMAILS), known: Object.keys(EMAILS[round] || {}) }, 400);
     }
@@ -146,10 +175,21 @@ Deno.serve(async (req: Request) => {
   const nowMs = Date.now();
   const perRound: Record<string, unknown>[] = [];
 
-  for (const [round, cal] of Object.entries(ROUNDS)) {
+  // The fixed rounds, plus every weekly cohort that can still owe an email: the
+  // support email goes the day before day 1, the bonus about 25 days after it.
+  const cohorts: Array<[string, RoundCal]> = Object.entries(ROUNDS);
+  const { data: weeklyRows } = await supabase.from("rounds")
+    .select("id, start_date").like("id", "wonka_wk_%")
+    .gte("start_date", shiftDate(dateStr, -35)).lte("start_date", shiftDate(dateStr, 21));
+  for (const w of weeklyRows || []) {
+    if (!WonkaCalendar?.isEvergreenId(w.id)) continue;   // LIKE treats _ as a wildcard
+    cohorts.push([w.id, weeklyCal(WonkaCalendar.days(WonkaCalendar.startFromId(w.id)))]);
+  }
+
+  for (const [round, cal] of cohorts) {
     // ---- audience: this round only, never a Donna row -------------------------
     const { data: rawRows } = await supabase.from("allowed_emails")
-      .select("email, customer_type, round, primary_email, welcome_email_sent_at, created_at")
+      .select("email, customer_type, round, primary_email, welcome_email_sent_at, created_at, addon_donna")
       .eq("round", round)
       .is("access_revoked_at", null);
     const people = resolveGroups((rawRows || []) as Row[]);
@@ -228,9 +268,34 @@ Deno.serve(async (req: Request) => {
     }).length;
 
     // ---- 2. the day emails, on the round's own calendar ------------------------
-    const due = scheduleFor(round).find((s) => s.date === dateStr && s.hour === hour);
-    if (due) {
-      results.push(await sendBatch(due.id, people));
+    // EVERY email due this hour, in schedule order. Until 22.9.2026 this was a find(),
+    // one email per hour, which is why the same-day bonus first took the next hour.
+    // Jay wants the Vault email and the bonus in the same 16:00 Israel post window,
+    // so two emails due at 09:00 New York both go out on the 09:00 tick, one batch
+    // after the other, each with its own guard rows.
+    const dueNow = scheduleFor(round, cal).filter((s) => s.date === dateStr && s.hour === hour);
+    for (const due of dueNow) {
+      /* An email can name its audience. 'no-donna' asks the question of the whole
+         cluster, so somebody who owns Donna on a second address is still excluded. */
+      const forThisEmail = due.only === "no-donna"
+        ? people.filter((p) => !groupHasDonna(p))
+        : people;
+      const r = await sendBatch(due.id, forThisEmail);
+      if (due.only) (r as Record<string, unknown>).audience =
+        `${due.only}: ${forThisEmail.length} of ${people.length}`;
+      results.push(r);
+    }
+
+    // ---- 3. the support email, for people who joined after it went out --------
+    // Weekly cohorts take buyers until Sunday 23:59 New York; the support email goes at
+    // 09:00 that Sunday. Somebody who buys in those last hours gets it ten minutes after
+    // their welcome, until day 1 opens. Already-sent people are skipped by sendBatch.
+    const supportDue = scheduleFor(round, cal).find((s) => s.id === "02-support");
+    if (supportDue && !dueNow.some((d) => d.id === "02-support")) {
+      const late = lateSupportReady(people, readyAtGroup, nowMs,
+        nyDateAtHour(supportDue.date, supportDue.hour), nyDateAtHour(cal.days[0], DAY_HOUR),
+        PREP_DELAY_MINUTES * 60 * 1000);
+      if (late.length) results.push({ ...(await sendBatch("02-support", late)), late_joiners: late.length });
     }
 
     perRound.push({ round, people: people.length, rows_read: (rawRows || []).length,
@@ -238,7 +303,7 @@ Deno.serve(async (req: Request) => {
                     prep_too_late_registered_after_start: tooLate,
                     prep_cutoff: new Date(prepCutoff).toISOString(),
                     round_start_date: startDate,
-                    day_email_due: due?.id ?? null, results });
+                    day_email_due: dueNow.map((d) => d.id), results });
   }
 
   return json({ ok: true, armed, ny_date: dateStr, ny_hour: hour, rounds: perRound });
