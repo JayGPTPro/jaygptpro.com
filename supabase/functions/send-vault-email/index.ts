@@ -12,6 +12,9 @@ const FROM_EMAIL = 'Jay Margaliot <info@jaygptpro.com>';
 const REPLY_TO = 'info@jaygptpro.com';
 const VAULT_OFFER_URL = 'https://jaygptpro.com/vault-challenge-offer/';
 const VAULT_COUPON = 'Q8812X';
+// Switched off 28.12.2026, per Jay: nobody gets this email any more. The cron still
+// calls in, and is answered before anything is read or sent.
+const VAULT_EMAIL_ENABLED: boolean = false;
 
 // Trigger window: NY hour 17 on day 4 of an English round (1-indexed, where day 1 = start_date).
 const TRIGGER_HOUR_NY = 17;
@@ -118,6 +121,10 @@ Deno.serve(async (req: Request) => {
     if (!previewTo) return new Response(JSON.stringify({ error: 'preview requires ?to=email' }), { status: 400 });
     const r = await sendOne(previewTo);
     return new Response(JSON.stringify({ preview: true, ...r }), { headers: { ...corsHeaders(), 'Content-Type': 'application/json' } });
+  }
+
+  if (!VAULT_EMAIL_ENABLED) {
+    return new Response(JSON.stringify({ ok: true, action: 'disabled' }), { headers: { ...corsHeaders(), 'Content-Type': 'application/json' } });
   }
 
   const supabase = createClient(supabaseUrl, supabaseKey);

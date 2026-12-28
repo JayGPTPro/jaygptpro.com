@@ -37,7 +37,10 @@ function daysBetween(startIsoDate: string, endIsoDate: string): number {
 // Legacy rounds (round4, round5, etc.) keep the original full version.
 // noVault: buyers who came through a partner (Tom Mays) are never pitched the Vault.
 // Jay, 22.10.2026. Marked by sold_by='tom' or "[no-vault]" in notes.
-function renderSummaryEmail(isEvergreen: boolean, noVault = false): { subject: string; html: string } {
+// Since 28.12.2026 that is everybody, per Jay.
+const NO_VAULT_FOR_ANYONE: boolean = true;
+function renderSummaryEmail(isEvergreen: boolean, partnerNoVault = false): { subject: string; html: string } {
+  const noVault = NO_VAULT_FOR_ANYONE || partnerNoVault;
   const subject = 'You did it. A few things from me.';
   const gradAndFeedback = isEvergreen ? '' : `
   <p style="margin:24px 0 0;font-size:18px;color:#1a1a2e;font-weight:700;line-height:1.4">2. Join the Graduates WhatsApp group</p>
