@@ -7,7 +7,8 @@ const EMAIL = /^[^\s@"<>(),;:\\]+@[^\s@"<>(),;:\\]+\.[^\s@"<>(),;:\\]{2,}$/;
 // Jay's rule for every webinar: no sign-ups from Pakistan. Zoom's own block can't see visitors of our form.
 // The visitor's address is checked against pk.mjs. The device's time zone also catches some VPNs.
 const BLOCKED_ZONES = new Set(['Asia/Karachi']);
-const UTM = ['source', 'medium', 'campaign', 'content', 'term'];
+// The latest tagged link, then the first one this browser ever came through.
+const UTM = ['source', 'medium', 'campaign', 'content', 'term', 'first_source', 'first_medium', 'first_campaign', 'first_content', 'first_at'];
 
 /** An address as a number, or null. @param {string} ip @returns {{ v: 4 | 6, n: bigint } | null} */
 function parseIp(ip) {

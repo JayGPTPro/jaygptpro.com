@@ -111,6 +111,12 @@ a{color:var(--light)}
     <div class="cal"><b>Add to your calendar</b><a class="btn" id="gcal" target="_blank" rel="noopener">Google Calendar</a><a class="btn" id="ics" download="webinar.ics">Apple or Outlook</a></div>
   </div>
 </main>
+<!-- Google Analytics, the same property as the rest of the site -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-M4RK6H5NMH"></script>
+<script>
+window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}
+gtag('js',new Date());gtag('config','G-M4RK6H5NMH');
+</script>
 <script type="module">
 const $=id=>document.getElementById(id),NY="America/New_York";
 const f=(d,o,z)=>new Intl.DateTimeFormat("en-US",{...o,timeZone:z}).format(d);
@@ -122,7 +128,21 @@ const zone=s=>{
   let name="";try{name=new Intl.DateTimeFormat("en-US",{timeZoneName:"longGeneric"}).formatToParts(new Date(s.start)).find(p=>p.type==="timeZoneName").value}catch{}
   return name&&city&&!name.includes(city)?name+" ("+city+")":name||city};
 
-let W;
+// Where the visitor came from. The latest tagged link counts, and the very first one is kept beside it as first_*.
+// Remembered in this browser for 90 days under "jg-touch", so someone who comes back later without the link still counts.
+function touches(){
+  const q=new URLSearchParams(location.search.replace(/&amp;/g,"&")),now=Date.now(),url={};
+  for(const k of ["source","medium","campaign","content","term"]){const v=q.get("utm_"+k);if(v)url[k]=v.slice(0,100)}
+  let t={};try{t=JSON.parse(localStorage.getItem("jg-touch"))||{}}catch{}
+  const fresh=x=>x&&now-x.at<90*864e5?x:null;
+  let first=fresh(t.first),last=fresh(t.last);
+  if(url.source){last={at:now,utm:url};first??=last;try{localStorage.setItem("jg-touch",JSON.stringify({first,last}))}catch{}}
+  const out={...(last?.utm||url)};
+  if(first){for(const k of ["source","medium","campaign","content"])if(first.utm?.[k])out["first_"+k]=first.utm[k];out.first_at=new Date(first.at).toISOString()}
+  return out;
+}
+
+let W;const utm=touches();
 try{const r=await fetch("webinar.json",{cache:"no-cache"});if(!r.ok)throw 0;W=await r.json()}
 catch{$("fine").textContent="The dates didn’t load. Please refresh the page."}
 if(W){
@@ -153,8 +173,6 @@ function start(open){
   const z=open.some(local)&&zone(open[0]);if(z){$("zone").textContent="Your time zone: "+z;$("zone").hidden=false}
   $("fine").textContent=W.minutes+" minutes on Zoom. No Claude Duet account required.";$("form").hidden=false;
 
-  const q=new URLSearchParams(location.search),utm={};
-  for(const k of ["source","medium","campaign","content","term"]){const v=q.get("utm_"+k);if(v)utm[k]=v.slice(0,100)}
 
   const fail=(text,field,s)=>{
     const e=$("err");e.textContent=text;
@@ -187,7 +205,7 @@ function start(open){
       if(status===429)return fail("Too many tries. Please wait a few minutes.",null,s);
       return fail("Something went wrong. Please try again.",null,s);
     }
-    const group=/^https:\/\/chat\.whatsapp\.com\/\w+/.test(W.whatsapp||"");
+    const wa=W.whatsappAfterSignup||W.whatsapp||"",group=/^https:\/\/chat\.whatsapp\.com\/\w+/.test(wa);
     $("yes").textContent=out.preview?"Preview only":out.already?"You’re already registered":group?"You’re in!\nOne more step:":"You’re registered";
     const mine=local(s);
     $("when").replaceChildren("You’re registered for ",Object.assign(document.createElement("b"),{textContent:day(s)+" at "+hour(s)}),mine?" ("+mine+" your time)":"");
@@ -196,7 +214,7 @@ function start(open){
       :"Zoom is sending your link to "+mail+". Check spam if it doesn’t arrive.";
     if(/^https:\/\/([\w-]+\.)*zoom\.us\//.test(out.joinUrl||"")){$("link").href=out.joinUrl;$("join").hidden=false}
     calendar(s,$("join").hidden?"":out.joinUrl);
-    if(group){$("wa").href=W.whatsapp;$("next").hidden=false}
+    if(group){$("wa").href=wa;$("next").hidden=false}
     $("open").hidden=true;$("done").hidden=false;$("yes").focus();
     if(!out.preview&&!out.already){window.gtag?.("event","generate_lead",{method:"webinar"});window.fbq?.("track","CompleteRegistration")}
   });

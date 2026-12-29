@@ -28,6 +28,10 @@ test('registers for the chosen date and records the source', async () => {
   assert.deepEqual(s.calls, [['222', { email: 'dana@example.com', firstName: 'Dana' }]]);
   assert.equal(s.rows[0].utm.source, 'whatsapp'); assert.equal(s.rows[0].utm.campaign.length, 100); assert.equal('evil' in s.rows[0].utm, false);
 });
+test('keeps the first link beside the latest one', async () => {
+  const s = setup(); await s.post({ ...good, utm: { source: 'newsletter', first_source: 'kevin_king', first_content: 'email_1' } });
+  assert.deepEqual(s.rows[0].utm, { source: 'newsletter', first_source: 'kevin_king', first_content: 'email_1' });
+});
 test('same person twice: no second Zoom call and no join link', async () => {
   const s = setup(); await s.post(good); const r = await s.post(good);
   assert.deepEqual(r.body, { ok: true, already: true }); assert.equal(s.calls.length, 1);
