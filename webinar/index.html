@@ -8,8 +8,14 @@
 <meta name="robots" content="noindex">
 <meta property="og:title" content="Learn Claude Duet and How to Build Your Amazon AI Team">
 <meta property="og:description" content="A free live webinar with Jay Margaliot.">
+<meta property="og:image" content="https://jaygptpro.com/webinar/assets/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="675">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0C1F21">
 <link rel="icon" href="assets/icon.svg">
+<link rel="preload" as="image" href="assets/team.webp" media="(min-width:900px)">
+<link rel="preload" as="image" href="assets/jay.webp" media="(max-width:899px)">
 <style>
 @font-face{font-family:Chillax;font-weight:600;src:url(assets/chillax-600.woff2);font-display:swap}
 @font-face{font-family:Figtree;font-weight:400;src:url(assets/figtree-400.woff2);font-display:swap}
@@ -57,14 +63,32 @@ a{color:var(--light)}
 #wa:hover{transform:translateY(2px);box-shadow:0 3px 0 var(--teal)}
 #wa svg{flex:none;width:24px;height:24px}
 [hidden]{display:none!important}
-@media(max-width:560px){main{padding:20px}h1{margin:8px 0 18px}.kick,legend{font-size:16px}.fine{margin-top:16px}}
+/* Banner art. Wide screens: the whole scene beside the form. Small screens: Jay beside the title, the team in a row below. */
+.team{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;list-style:none;margin:0 0 18px;padding:0}
+.team li{border:1.5px solid var(--teal);border-radius:11px;background:#0a2b30;font-size:clamp(8.5px,2.75vw,13px);line-height:1.75;font-weight:600;text-align:center;white-space:nowrap}
+.team li:first-child{border-color:var(--yel);color:var(--yel)}
+.team i{display:block;margin:3px 3px 0;aspect-ratio:15/14;border-radius:8px;background:url(assets/faces.webp) calc(var(--n)*20%) 0/600% 100%}
+@media(max-width:899px){
+  main{justify-content:flex-start}
+  .hero{position:relative;padding-right:34%}
+  .hero:before{content:"";position:absolute;z-index:-1;right:-20px;top:-14px;bottom:-40px;aspect-ratio:600/760;background:url(assets/jay.webp) 50% 0/cover;-webkit-mask:url(assets/fade.svg) 0 0/100% 100%;mask:url(assets/fade.svg) 0 0/100% 100%}
+}
+@media(min-width:900px){
+  .team{display:none}
+  main{width:100%;margin:0;padding-left:max(40px,50vw - 690px)}
+  main>*{width:min(37vw,500px)}
+  h1{font-size:clamp(33px,3.35vw,46px)}
+  main:before{content:"";position:absolute;z-index:-1;right:0;top:50vh;transform:translateY(-50%);width:min(74vw - 64px,128vh,1400px);aspect-ratio:1475/1152;background:url(assets/team.webp) 0 0/100% 100%;-webkit-mask:url(assets/fade-wide.svg) 0 0/100% 100%;mask:url(assets/fade-wide.svg) 0 0/100% 100%}
+}
+@media(max-width:560px){main{padding:16px 20px 20px}.hero:before{right:-20px}h1{font-size:clamp(20px,6.65vw,31px);margin:4px 0 12px}.team{gap:5px;margin-bottom:12px}fieldset{margin-bottom:12px}legend{margin-bottom:6px}.day{padding:9px 13px}#zone{margin-top:6px}.field{margin-bottom:10px}.field span{margin-bottom:4px}.field input{height:48px}button{min-height:54px;margin-top:4px}.kick,legend{font-size:16px}.fine{margin-top:16px}}
 </style>
 </head>
 <body>
 <main>
   <p class="kick">Free Live Webinar with Jay Margaliot</p>
   <div id="open">
-    <h1 id="title">Learn Claude Duet and How to Build Your Amazon AI Team</h1>
+    <div class="hero"><h1 id="title">Learn Claude Duet and How to Build Your Amazon AI Team</h1></div>
+    <ul class="team" aria-hidden="true"><li><i style="--n:0"></i>Donna</li><li><i style="--n:1"></i>Creative</li><li><i style="--n:2"></i>Marketing</li><li><i style="--n:3"></i>Ads</li><li><i style="--n:4"></i>Inventory</li><li><i style="--n:5"></i>Finance</li></ul>
     <form id="form" novalidate hidden>
       <fieldset><legend id="pick">Choose your preferred date</legend><div id="dates"></div><p id="zone" hidden></p></fieldset>
       <label class="field"><span>First name</span><input id="first" name="given-name" autocomplete="given-name" maxlength="64" required aria-describedby="err"></label>
