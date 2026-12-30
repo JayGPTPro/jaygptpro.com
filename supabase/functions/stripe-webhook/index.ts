@@ -339,14 +339,23 @@ async function notifyBfOrder(session: any, items: string[], freeIds: string[], e
 const TEAM_PROJECT = 'ai_team_challenge';
 const TEAM_PLINKS: Record<string, number> = {};          // 'plink_...': 1, 'plink_...': 2
 const TEAM_PRODUCTS = new Set<string>([]);               // 'prod_...'
-const TEAM_PORTAL_URL = '';                              // empty: the mail says the portal link comes separately
-const TEAM_WHATSAPP_URL = '';                            // the students' group. Empty: that line is left out
+const TEAM_PORTAL_URL = 'https://jaycademy.com/portal/';
+const TEAM_WHATSAPP_URL = 'https://chat.whatsapp.com/Kw459iL73jV4zSTSxd18tS';   // Jay's Claude Code group, shared with the challenge
+const TEAM_JAY_WHATSAPP = 'https://wa.me/972535576816';
 const TEAM_FROM = 'Jay Margaliot, JayCademy <info@jaygptpro.com>';
 const TEAM_NOTIFY_TO = 'info@jaygptpro.com';
 const TEAM_GROUPS: Record<number, { start: string; days: string; live: string }> = {
   1: { start: 'January 19', days: 'January 19, 20, 21, 25 and 26', live: 'January 28' },
   2: { start: 'February 2', days: 'February 2, 3, 4, 8 and 9', live: 'February 11' },
 };
+const TEAM_GROUP1_OPENS = Date.parse('2027-01-19T14:00:00Z');   // Day 1, 16:00 in Israel. A later purchase joins Group 2
+
+// Which channel sold it: the link's own metadata, or the start of the reference the sales page adds
+// (whatsapp_g1, or kevin_g1_jan9 when Jay gave one person their own link).
+function teamSource(session: any): string | null {
+  const raw = String(session?.metadata?.source || String(session?.client_reference_id || '').replace(/_g[12](_.*)?$/i, '')).trim().toLowerCase();
+  return /^[a-z0-9_-]{1,40}$/.test(raw) ? raw : null;
+}
 
 function teamWelcomeMail(name: string, group: number | null): { subject: string; html: string } {
   const esc = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
@@ -361,7 +370,8 @@ function teamWelcomeMail(name: string, group: number | null): { subject: string;
     + (TEAM_PORTAL_URL
         ? `<p><b>Start with Day 0 today.</b> You set up Claude Duet and meet Ask Jay AI. Sign in with this email address.</p>${btn(TEAM_PORTAL_URL, 'Open my portal')}`
         : `<p><b>What happens next:</b> I'll send your portal link to this email address before Day 1. Day 0 is waiting for you there: you set up Claude Duet and meet Ask Jay AI.</p>`)
-    + (TEAM_WHATSAPP_URL ? `<p><b>Join the WhatsApp group.</b> That's where I help you.</p>${btn(TEAM_WHATSAPP_URL, 'Join the WhatsApp group')}` : '')
+    + (TEAM_WHATSAPP_URL ? `<p><b>Join the WhatsApp group.</b> It's my group for everyone who builds with Claude Code and Claude Duet.</p>${btn(TEAM_WHATSAPP_URL, 'Join the WhatsApp group')}` : '')
+    + `<p><b>Stuck during the challenge?</b> Ask Jay AI first. Still stuck? <a href="${TEAM_JAY_WHATSAPP}" style="color:#222">Write to me on WhatsApp</a>.</p>`
     + `<p><b>One thing to check now:</b> you need a paid Claude plan with Duet. <a href="https://support.claude.com/en/articles/17631495-get-started-with-claude-duet" style="color:#222">See if it works on your account</a>.</p>`
     + `<p><b>About your receipt:</b> it comes from JAY GPT PRO LLC. That's my company. JayCademy is our new name.</p>`
     + `<p>Any question, just reply to this email.</p><p>Jay</p></div>`;
@@ -369,17 +379,23 @@ function teamWelcomeMail(name: string, group: number | null): { subject: string;
 }
 
 // Saves the purchase, mails the buyer once, then tells Jay. False = answer 500 so Stripe retries.
-async function enrollTeamBuyer(supabase: SupabaseClient, session: any, paymentLinkId: string): Promise<boolean> {
+async function enrollTeamBuyer(supabase: SupabaseClient, session: any, paymentLinkId: string, paidAt: number): Promise<boolean> {
   const key = Deno.env.get('RESEND_API_KEY') || '';
   if (!key) { console.error('AI Team Challenge: RESEND_API_KEY is not set.'); return false; }
   const paymentId = String(session?.payment_intent || session?.id || '');
   const email = String(session?.customer_details?.email || session?.customer_email || '').trim().toLowerCase();
   const name = String(session?.customer_details?.name || '');
   const n = Number(session?.metadata?.group || TEAM_PLINKS[paymentLinkId] || 0);
-  const group = TEAM_GROUPS[n] ? n : null;
+  // By the time of the purchase, not of this delivery, so a Stripe retry gives the same answer.
+  const late = n === 1 && Number(paidAt || 0) * 1000 >= TEAM_GROUP1_OPENS;
+  const group = late ? 2 : TEAM_GROUPS[n] ? n : null;
+  const source = teamSource(session);
+  const conv = session?.currency_conversion, usd = String(conv?.source_currency || '').toLowerCase() === 'usd' ? conv : null;
   const { error } = await supabase.from('ai_team_enrollments').upsert({
-    payment_id: paymentId, email, name, group_no: group, amount_paid: session?.amount_total ?? 0,
-    currency: session?.currency || 'usd', payment_link: paymentLinkId || null,
+    payment_id: paymentId, email, name, group_no: group,
+    // In dollars, also when Stripe showed the buyer their own currency.
+    amount_paid: (usd ? usd.amount_total : session?.amount_total) ?? 0, currency: usd ? 'usd' : session?.currency || 'usd', payment_link: paymentLinkId || null,
+    source, checkout_ref: String(session?.client_reference_id || '') || null,
   }, { onConflict: 'payment_id' });
   if (error) { console.error('ai_team_enrollments save failed:', error); return false; }
 
@@ -407,9 +423,9 @@ async function enrollTeamBuyer(supabase: SupabaseClient, session: any, paymentLi
     }
   }
   const esc = (v: string) => v.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' } as Record<string, string>)[c]);
-  const todo = [!email && 'No email on the payment: find the buyer in Stripe and write to them.', !group && 'The group is unknown: ask the buyer.'].filter(Boolean).join(' ');
+  const todo = [!email && 'No email on the payment: find the buyer in Stripe and write to them.', !group && 'The group is unknown: ask the buyer.', late && 'They bought a Group 1 link after Day 1 opened, so they are in Group 2.'].filter(Boolean).join(' ');
   await send(TEAM_NOTIFY_TO, `New AI Team Challenge student: ${name || email}${group ? `, Group ${group}` : ''}`,
-    `<p>${esc(name)} (${esc(email)})<br>${group ? `Group ${group}` : 'Group unknown'}<br>${bfMoney(session)}</p><p>${todo || 'The welcome mail went out. Nothing to do.'}</p>`, email || TEAM_NOTIFY_TO);
+    `<p>${esc(name)} (${esc(email)})<br>${group ? `Group ${group}` : 'Group unknown'}<br>Came from: ${source || 'unknown'}<br>${bfMoney(session)}</p><p>${todo || 'The welcome mail went out. Nothing to do.'}</p>`, email || TEAM_NOTIFY_TO);
   return true;
 }
 
@@ -999,9 +1015,12 @@ Deno.serve(async (req: Request) => {
       }
       // The AI Team Challenge keeps its own table. Mark it there and touch no other course.
       if (String(charge?.metadata?.project || '') === TEAM_PROJECT) {
-        const { error: teamErr } = await supabase.from('ai_team_enrollments')
-          .update({ refunded_at: charge.refunded === true ? new Date().toISOString() : null }).eq('payment_id', charge.payment_intent || charge.id);
-        if (teamErr) { console.error('ai_team_enrollments refund failed:', teamErr); return new Response(JSON.stringify({ error: 'ai team refund failed' }), { status: 500 }); }
+        // Only a full refund closes the portal. A partial one changes nothing, also when it arrives late.
+        const { data: teamRows, error: teamErr } = charge.refunded === true
+          ? await supabase.from('ai_team_enrollments').update({ refunded_at: new Date().toISOString() }).eq('payment_id', charge.payment_intent || charge.id).select('payment_id')
+          : { data: null, error: null };
+        // No row yet: the purchase itself is still being retried. Ask Stripe to send the refund again.
+        if (teamErr || (teamRows && !teamRows.length)) { console.error('ai_team_enrollments refund failed:', teamErr); return new Response(JSON.stringify({ error: 'ai team refund failed' }), { status: 500 }); }
         return new Response(JSON.stringify({ received: true, type: 'refund', project: TEAM_PROJECT }), { headers: { 'Content-Type': 'application/json' } });
       }
       const paymentId = charge.payment_intent || charge.id;
@@ -1049,6 +1068,11 @@ Deno.serve(async (req: Request) => {
           await supabase.from('stripe_customers').update({ refunded: false, refund_amount: 0, refunded_at: null, refund_reason: `chargeback won (${status})` }).eq('id', paymentId);
         }
         if ((lost || won) && row?.email) await reconcileAccessFor(supabase, row.email, row.round);
+        // The AI Team Challenge reads its own table. For every other product this matches no row.
+        if (lost || won) {
+          const { error: teamErr } = await supabase.from('ai_team_enrollments').update({ refunded_at: lost ? new Date().toISOString() : null }).eq('payment_id', paymentId);
+          if (teamErr) { console.error('ai_team_enrollments dispute failed:', teamErr); return new Response(JSON.stringify({ error: 'ai team dispute failed' }), { status: 500 }); }
+        }
       }
       console.log('dispute event:', { type: event.type, status, paymentId, lost, won });
       return new Response(JSON.stringify({ received: true, type: 'dispute', lost, won }), { headers: { 'Content-Type': 'application/json' } });
@@ -1158,7 +1182,7 @@ Deno.serve(async (req: Request) => {
 
     // AI Team Challenge, routes 1 and 2: the metadata, and the payment link.
     if (String(bfMeta.project || '') === TEAM_PROJECT || (paymentLinkId && TEAM_PLINKS[paymentLinkId])) {
-      if (isSessionEvent && !(await enrollTeamBuyer(supabase, event.data.object, paymentLinkId))) {
+      if (isSessionEvent && !(await enrollTeamBuyer(supabase, event.data.object, paymentLinkId, event.created))) {
         return new Response(JSON.stringify({ error: 'ai team enrollment failed' }), { status: 500 });
       }
       return new Response(JSON.stringify({ received: true, project: TEAM_PROJECT }), { headers: { 'Content-Type': 'application/json' } });
@@ -1191,7 +1215,7 @@ Deno.serve(async (req: Request) => {
     }
     // AI Team Challenge, route 3: the product, for a payment link without metadata.
     if (sessionProductIds.some(id => TEAM_PRODUCTS.has(id))) {
-      if (isSessionEvent && !(await enrollTeamBuyer(supabase, event.data.object, paymentLinkId))) {
+      if (isSessionEvent && !(await enrollTeamBuyer(supabase, event.data.object, paymentLinkId, event.created))) {
         return new Response(JSON.stringify({ error: 'ai team enrollment failed' }), { status: 500 });
       }
       return new Response(JSON.stringify({ received: true, project: TEAM_PROJECT }), { headers: { 'Content-Type': 'application/json' } });

@@ -1098,7 +1098,46 @@ check('marked refunded, the Donna row is untouched', !!DB.ai_team_enrollments[0]
 console.log('\nTeam 7. A buyer who pays in shekels (Adaptive Pricing)');
 teamReset();
 { const s = teamSession('team@buyer.com'); s.data.object.currency = 'ils'; s.data.object.amount_total = 137000; s.data.object.currency_conversion = { amount_total: 39700, source_currency: 'usd' }; await post(s); }
-check('enrolled and mailed like everyone else, Jay sees 397.00 USD', DB.ai_team_enrollments.length === 1 && teamMails().length === 1 && JSON.stringify(sendState.mails).includes('397.00 USD'));
+check('enrolled and mailed like everyone else, Jay sees 397.00 USD', DB.ai_team_enrollments.length === 1 && DB.ai_team_enrollments[0].amount_paid === 39700 && DB.ai_team_enrollments[0].currency === 'usd' && teamMails().length === 1 && JSON.stringify(sendState.mails).includes('397.00 USD'));
+
+console.log('\nTeam 5b. Partial refund, refund before the row, chargeback');
+teamReset();
+const teamRefund = (refunded: boolean) => ({ type: 'charge.refunded', data: { object: { id: 'ch_1', payment_intent: 'pi_test_1', refunded, amount: 39700, amount_refunded: refunded ? 39700 : 5000, metadata: { project: 'ai_team_challenge' } } } });
+const teamDispute = (type: string, status: string) => ({ type: `charge.dispute.${type}`, data: { object: { charge: 'ch_1', payment_intent: 'pi_test_1', status, amount: 39700 } } });
+res = await post(teamRefund(true));
+check('a refund with no purchase yet asks Stripe to try again', res.status === 500);
+await post(teamSession('team@buyer.com')); await post(teamRefund(false));
+check('a partial refund keeps the seat', !DB.ai_team_enrollments[0].refunded_at);
+await post(teamRefund(true)); await post(teamRefund(false));
+check('an old partial refund does not reopen a refunded seat', !!DB.ai_team_enrollments[0].refunded_at);
+teamReset(); await post(teamSession('team@buyer.com')); await post(teamDispute('created', 'needs_response'));
+check('an open dispute changes nothing', !DB.ai_team_enrollments[0].refunded_at);
+await post(teamDispute('funds_withdrawn', 'lost'));
+check('a lost chargeback closes the seat', !!DB.ai_team_enrollments[0].refunded_at);
+await post(teamDispute('funds_reinstated', 'won'));
+check('a won one opens it again', !DB.ai_team_enrollments[0].refunded_at);
+
+console.log('\nTeam 8. Which channel sold it');
+teamReset();
+{ const s = teamSession('team@buyer.com'); s.data.object.metadata.source = 'kevin'; s.data.object.client_reference_id = 'kevin_g1'; await post(s); }
+{ const s = teamSession('ref@buyer.com', '2'); s.data.object.payment_intent = 'pi_2'; s.data.object.client_reference_id = 'whatsapp_g2_jan-9'; await post(s); }
+{ const s = teamSession('odd@buyer.com'); s.data.object.payment_intent = 'pi_3'; s.data.object.client_reference_id = '<b>x</b>'; await post(s); }
+check('link metadata, page reference, and junk becomes unknown', JSON.stringify(DB.ai_team_enrollments.map((r: any) => r.source)) === '["kevin","whatsapp",null]');
+check('the whole page reference is kept', DB.ai_team_enrollments[0].checkout_ref === 'kevin_g1' && DB.ai_team_enrollments[1].checkout_ref === 'whatsapp_g2_jan-9' && DB.ai_team_enrollments[1].group_no === 2);
+check('Jay sees the channel', sendState.mails.some((m: any) => m.to[0] === 'info@jaygptpro.com' && m.html.includes('Came from: kevin')));
+check('the buyer gets the portal, the group and Jay on WhatsApp', ['https://jaycademy.com/portal/', 'chat.whatsapp.com/Kw459iL73jV4zSTSxd18tS', 'wa.me/972535576816'].every(x => teamMails()[0].html.includes(x)));
+
+console.log('\nTeam 9. A Group 1 link bought around the moment Day 1 opens');
+teamReset();
+{ const s = teamSession('team@buyer.com'); s.created = Date.parse('2027-01-19T13:59:00Z') / 1000; await post(s); }
+{ const s = teamSession('late@buyer.com'); s.data.object.payment_intent = 'pi_2'; s.created = Date.parse('2027-01-19T14:00:00Z') / 1000; await post(s); }
+check('a minute before is Group 1, on the hour is Group 2', JSON.stringify(DB.ai_team_enrollments.map((r: any) => r.group_no)) === '[1,2]');
+check('the late buyer gets the Group 2 dates', sendState.mails.some((m: any) => m.to[0] === 'late@buyer.com' && m.html.includes('February 11')));
+
+console.log('\nTeam 10. A free test purchase has no PaymentIntent');
+teamReset();
+{ const s = teamSession('team@buyer.com'); s.data.object.payment_intent = null; s.data.object.amount_total = 0; s.data.object.payment_status = 'no_payment_required'; s.data.object.id = 'cs_free'; await post(s); await post(s); }
+check('enrolled once under the session id, one mail', DB.ai_team_enrollments.length === 1 && DB.ai_team_enrollments[0].payment_id === 'cs_free' && teamMails().length === 1);
 
 console.log('\nTeam 6. The table cannot be written, or the money has not arrived');
 teamReset(); (DB as any).failUpsertOn = 'ai_team_enrollments';
