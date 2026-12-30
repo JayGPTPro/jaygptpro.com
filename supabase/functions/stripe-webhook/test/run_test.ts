@@ -1048,5 +1048,66 @@ reset();
 }
 check('Jay and buyer see 100.00 USD, nowhere 345.10', JSON.stringify(sendState.mails).includes('100.00 USD') && !JSON.stringify(sendState.mails).includes('345.10'), JSON.stringify(sendState.mails.map((m: any) => m.subject)));
 
+// ---------------------------------------------------------------
+// AI Team Challenge (jaycademy.com/duet): its own table, never a Donna or Wonka row.
+{
+const teamSession = (email: string, group = '1') => {
+  const s: any = session(email, 39700);
+  s.data.object.payment_link = 'plink_team'; s.data.object.metadata = { project: 'ai_team_challenge', group };
+  return s;
+};
+const teamReset = () => { reset(); DB.ai_team_enrollments = []; sendState.stripeLineItems = ['prod_team']; };
+
+console.log('\nTeam 1. New buyer, Group 1');
+teamReset();
+res = await post(teamSession('team@buyer.com'));
+check('http 200', res.status === 200, `got ${res.status}`);
+check('saved as Group 1', DB.ai_team_enrollments[0]?.group_no === 1 && DB.ai_team_enrollments[0]?.email === 'team@buyer.com');
+check('no Donna row, no Donna or Wonka welcome', DB.allowed_emails.length === 0 && sendState.calls.length === 0);
+const teamMails = () => sendState.mails.filter((m: any) => m.to[0] === 'team@buyer.com');
+check('one mail to the buyer, one to Jay', teamMails().length === 1 && sendState.mails.length === 2);
+check('the mail has the Group 1 dates and the JayCademy name', teamMails()[0]?.html.includes('January 28') && teamMails()[0]?.from.includes('JayCademy') && !teamMails()[0]?.html.includes('Claude Code Challenge'));
+
+console.log('\nTeam 2. Stripe sends it again, and the PaymentIntent event arrives');
+await post(teamSession('team@buyer.com'));
+await post({ type: 'payment_intent.succeeded', data: { object: { id: 'pi_test_1', amount: 39700, currency: 'usd', metadata: { project: 'ai_team_challenge', group: '1' } } } });
+check('still one row and one mail', DB.ai_team_enrollments.length === 1 && teamMails().length === 1 && DB.stripe_customers.length === 0);
+
+console.log('\nTeam 3. Returning Donna and Wonka students keep exactly what they had');
+teamReset();
+DB.allowed_emails.push({ email: 'd@x.com', round: 'round5', addon_donna: false }, { email: 'w@x.com', round: 'wonka_r2', addon_donna: false });
+const before = JSON.stringify(DB.allowed_emails);
+await post(teamSession('d@x.com', '2'));
+{ const s = teamSession('w@x.com', '2'); s.data.object.payment_intent = 'pi_2'; await post(s); }
+check('their rows did not change', JSON.stringify(DB.allowed_emails) === before);
+check('both are in Group 2', DB.ai_team_enrollments.length === 2 && DB.ai_team_enrollments.every((r: any) => r.group_no === 2));
+
+console.log('\nTeam 4. The mail fails, then Stripe retries');
+teamReset(); sendState.mailOk = false;
+res = await post(teamSession('team@buyer.com'));
+check('http 500 and the claim is released', res.status === 500 && DB.ai_team_enrollments[0]?.welcome_sent_at === null);
+sendState.mailOk = true; sendState.mails = [];
+res = await post(teamSession('team@buyer.com'));
+check('the retry sends it', res.status === 200 && teamMails().length === 1);
+
+console.log('\nTeam 5. Refund');
+DB.allowed_emails.push({ email: 'team@buyer.com', round: 'round5', access_revoked_at: null });
+await post({ type: 'charge.refunded', data: { object: { id: 'ch_1', payment_intent: 'pi_test_1', refunded: true, amount: 39700, amount_refunded: 39700, metadata: { project: 'ai_team_challenge' }, billing_details: { email: 'team@buyer.com' } } } });
+check('marked refunded, the Donna row is untouched', !!DB.ai_team_enrollments[0]?.refunded_at && DB.allowed_emails[0].access_revoked_at === null);
+
+console.log('\nTeam 7. A buyer who pays in shekels (Adaptive Pricing)');
+teamReset();
+{ const s = teamSession('team@buyer.com'); s.data.object.currency = 'ils'; s.data.object.amount_total = 137000; s.data.object.currency_conversion = { amount_total: 39700, source_currency: 'usd' }; await post(s); }
+check('enrolled and mailed like everyone else, Jay sees 397.00 USD', DB.ai_team_enrollments.length === 1 && teamMails().length === 1 && JSON.stringify(sendState.mails).includes('397.00 USD'));
+
+console.log('\nTeam 6. The table cannot be written, or the money has not arrived');
+teamReset(); (DB as any).failUpsertOn = 'ai_team_enrollments';
+res = await post(teamSession('team@buyer.com'));
+check('http 500, no mail', res.status === 500 && sendState.mails.length === 0);
+(DB as any).failUpsertOn = '';
+{ const s = teamSession('team@buyer.com'); s.data.object.payment_status = 'unpaid'; await post(s); }
+check('unpaid: nothing saved', DB.ai_team_enrollments.length === 0);
+}
+
 console.log(`\n${fail === 0 ? 'ALL GREEN' : 'FAILURES'}: ${pass} passed, ${fail} failed\n`);
 if (fail) Deno.exit(1);

@@ -330,6 +330,89 @@ async function notifyBfOrder(session: any, items: string[], freeIds: string[], e
   return true;
 }
 
+// ---- AI Team Challenge (jaycademy.com/duet), 31.12.2026 ----
+// Its own product, with its own table (ai_team_enrollments). It must never reach the course
+// flow below: there an unknown product becomes a Donna cohort, the buyer gets the Claude Code
+// Challenge welcome with that week's dates, and a returning student's row is moved.
+// Three routes, like Christmas: metadata on the payment link AND on its PaymentIntent
+// (project=ai_team_challenge, group=1 or 2), the link id, the product id.
+const TEAM_PROJECT = 'ai_team_challenge';
+const TEAM_PLINKS: Record<string, number> = {};          // 'plink_...': 1, 'plink_...': 2
+const TEAM_PRODUCTS = new Set<string>([]);               // 'prod_...'
+const TEAM_PORTAL_URL = '';                              // empty: the mail says the portal link comes separately
+const TEAM_WHATSAPP_URL = '';                            // the students' group. Empty: that line is left out
+const TEAM_FROM = 'Jay Margaliot, JayCademy <info@jaygptpro.com>';
+const TEAM_NOTIFY_TO = 'info@jaygptpro.com';
+const TEAM_GROUPS: Record<number, { start: string; days: string; live: string }> = {
+  1: { start: 'January 19', days: 'January 19, 20, 21, 25 and 26', live: 'January 28' },
+  2: { start: 'February 2', days: 'February 2, 3, 4, 8 and 9', live: 'February 11' },
+};
+
+function teamWelcomeMail(name: string, group: number | null): { subject: string; html: string } {
+  const esc = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
+  const g = group ? TEAM_GROUPS[group] : null;
+  const first = String(name || '').trim().split(' ')[0];
+  const btn = (url: string, label: string) => `<p><a href="${esc(url)}" style="display:inline-block;background:#FFC64F;color:#0C1F21;text-decoration:none;font-weight:bold;padding:14px 24px;border-radius:999px">${label}</a></p>`;
+  const html = `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#222;max-width:560px">`
+    + `<p>Hi${first ? ' ' + esc(first) : ''},</p>`
+    + `<p>You're in! Welcome to the AI Team Challenge.</p>`
+    + (g ? `<p><b>You're in Group ${group}.</b><br>Day 1 to Day 5: ${g.days}.<br>Day 6, together with me: ${g.live}. I'll email you the time before Day 1.</p>`
+         : `<p>I'll email you the dates of your group.</p>`)
+    + (TEAM_PORTAL_URL
+        ? `<p><b>Start with Day 0 today.</b> You set up Claude Duet and meet Ask Jay AI. Sign in with this email address.</p>${btn(TEAM_PORTAL_URL, 'Open my portal')}`
+        : `<p><b>What happens next:</b> I'll send your portal link to this email address before Day 1. Day 0 is waiting for you there: you set up Claude Duet and meet Ask Jay AI.</p>`)
+    + (TEAM_WHATSAPP_URL ? `<p><b>Join the WhatsApp group.</b> That's where I help you.</p>${btn(TEAM_WHATSAPP_URL, 'Join the WhatsApp group')}` : '')
+    + `<p><b>One thing to check now:</b> you need a paid Claude plan with Duet. <a href="https://support.claude.com/en/articles/17631495-get-started-with-claude-duet" style="color:#222">See if it works on your account</a>.</p>`
+    + `<p><b>About your receipt:</b> it comes from JAY GPT PRO LLC. That's my company. JayCademy is our new name.</p>`
+    + `<p>Any question, just reply to this email.</p><p>Jay</p></div>`;
+  return { subject: g ? `You're in! The AI Team Challenge starts ${g.start}` : `You're in! Welcome to the AI Team Challenge`, html };
+}
+
+// Saves the purchase, mails the buyer once, then tells Jay. False = answer 500 so Stripe retries.
+async function enrollTeamBuyer(supabase: SupabaseClient, session: any, paymentLinkId: string): Promise<boolean> {
+  const key = Deno.env.get('RESEND_API_KEY') || '';
+  if (!key) { console.error('AI Team Challenge: RESEND_API_KEY is not set.'); return false; }
+  const paymentId = String(session?.payment_intent || session?.id || '');
+  const email = String(session?.customer_details?.email || session?.customer_email || '').trim().toLowerCase();
+  const name = String(session?.customer_details?.name || '');
+  const n = Number(session?.metadata?.group || TEAM_PLINKS[paymentLinkId] || 0);
+  const group = TEAM_GROUPS[n] ? n : null;
+  const { error } = await supabase.from('ai_team_enrollments').upsert({
+    payment_id: paymentId, email, name, group_no: group, amount_paid: session?.amount_total ?? 0,
+    currency: session?.currency || 'usd', payment_link: paymentLinkId || null,
+  }, { onConflict: 'payment_id' });
+  if (error) { console.error('ai_team_enrollments save failed:', error); return false; }
+
+  const send = async (to: string, subject: string, html: string, replyTo: string): Promise<boolean> => {
+    try {
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST', headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: TEAM_FROM, to: [to], reply_to: replyTo, subject, html }),
+      });
+      if (!res.ok) console.error('AI Team Challenge mail failed:', res.status, await res.text());
+      return res.ok;
+    } catch (e) { console.error('AI Team Challenge mail error:', e); return false; }
+  };
+
+  // The same atomic claim as claimWelcome: only one caller gets to send.
+  const { data: claimed, error: claimErr } = await supabase.from('ai_team_enrollments')
+    .update({ welcome_sent_at: new Date().toISOString() }).eq('payment_id', paymentId).is('welcome_sent_at', null).select('payment_id');
+  if (claimErr) { console.error('ai_team_enrollments claim failed:', claimErr); return false; }
+  if (!Array.isArray(claimed) || !claimed.length) return true;   // a Stripe retry, already handled
+  if (email) {
+    const mail = teamWelcomeMail(name, group);
+    if (!(await send(email, mail.subject, mail.html, TEAM_NOTIFY_TO))) {
+      await supabase.from('ai_team_enrollments').update({ welcome_sent_at: null }).eq('payment_id', paymentId);
+      return false;
+    }
+  }
+  const esc = (v: string) => v.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' } as Record<string, string>)[c]);
+  const todo = [!email && 'No email on the payment: find the buyer in Stripe and write to them.', !group && 'The group is unknown: ask the buyer.'].filter(Boolean).join(' ');
+  await send(TEAM_NOTIFY_TO, `New AI Team Challenge student: ${name || email}${group ? `, Group ${group}` : ''}`,
+    `<p>${esc(name)} (${esc(email)})<br>${group ? `Group ${group}` : 'Group unknown'}<br>${bfMoney(session)}</p><p>${todo || 'The welcome mail went out. Nothing to do.'}</p>`, email || TEAM_NOTIFY_TO);
+  return true;
+}
+
 // N monthly payments, then stop: turn the plan's subscription into a schedule whose one phase
 // ends N billing months after it started, and cancels there. That boundary is when invoice N+1
 // would be made, so no extra invoice and no proration (the same shape as the Wonka 3-payment
@@ -914,6 +997,13 @@ Deno.serve(async (req: Request) => {
         console.log('Black Friday refund. Jay delivers these by hand, nothing to revoke here.', { charge: charge.id });
         return new Response(JSON.stringify({ received: true, skipped: BF_PROJECT }), { headers: { 'Content-Type': 'application/json' } });
       }
+      // The AI Team Challenge keeps its own table. Mark it there and touch no other course.
+      if (String(charge?.metadata?.project || '') === TEAM_PROJECT) {
+        const { error: teamErr } = await supabase.from('ai_team_enrollments')
+          .update({ refunded_at: charge.refunded === true ? new Date().toISOString() : null }).eq('payment_id', charge.payment_intent || charge.id);
+        if (teamErr) { console.error('ai_team_enrollments refund failed:', teamErr); return new Response(JSON.stringify({ error: 'ai team refund failed' }), { status: 500 }); }
+        return new Response(JSON.stringify({ received: true, type: 'refund', project: TEAM_PROJECT }), { headers: { 'Content-Type': 'application/json' } });
+      }
       const paymentId = charge.payment_intent || charge.id;
       const refundedAmount = charge.amount_refunded || 0;
       const fullyRefunded = charge.refunded === true;
@@ -1066,6 +1156,14 @@ Deno.serve(async (req: Request) => {
       return new Response(JSON.stringify({ received: true, skipped: `${BF_PROJECT} ${event.type}` }), { headers: { 'Content-Type': 'application/json' } });
     }
 
+    // AI Team Challenge, routes 1 and 2: the metadata, and the payment link.
+    if (String(bfMeta.project || '') === TEAM_PROJECT || (paymentLinkId && TEAM_PLINKS[paymentLinkId])) {
+      if (isSessionEvent && !(await enrollTeamBuyer(supabase, event.data.object, paymentLinkId))) {
+        return new Response(JSON.stringify({ error: 'ai team enrollment failed' }), { status: 500 });
+      }
+      return new Response(JSON.stringify({ received: true, project: TEAM_PROJECT }), { headers: { 'Content-Type': 'application/json' } });
+    }
+
     // Christmas video, routes 1 and 2: the payment link, and the PaymentIntent's metadata.
     const eventMetaProject = String(event.data?.object?.metadata?.project || '');
     if ((paymentLinkId && CHRISTMAS_PLINKS.has(paymentLinkId)) || eventMetaProject === CHRISTMAS_PROJECT) {
@@ -1090,6 +1188,13 @@ Deno.serve(async (req: Request) => {
         return new Response(JSON.stringify({ error: 'christmas order mail failed' }), { status: 500 });
       }
       return new Response(JSON.stringify({ received: true, skipped: CHRISTMAS_PROJECT }), { headers: { 'Content-Type': 'application/json' } });
+    }
+    // AI Team Challenge, route 3: the product, for a payment link without metadata.
+    if (sessionProductIds.some(id => TEAM_PRODUCTS.has(id))) {
+      if (isSessionEvent && !(await enrollTeamBuyer(supabase, event.data.object, paymentLinkId))) {
+        return new Response(JSON.stringify({ error: 'ai team enrollment failed' }), { status: 500 });
+      }
+      return new Response(JSON.stringify({ received: true, project: TEAM_PROJECT }), { headers: { 'Content-Type': 'application/json' } });
     }
     let tookDonnaAddon = sessionProductIds.includes(DONNA_ADDON_PRODUCT);
     // No key means no line items, so fall back to the total. USD only: the Bina
