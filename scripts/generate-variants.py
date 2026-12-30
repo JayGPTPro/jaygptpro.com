@@ -8,7 +8,8 @@ import json, os, re
 config = json.load(open('scripts/variants-config.json'))
 template_path = config['template']
 base_url = config['base_url']
-template_coupon = config['template_coupon']
+template_link = config['template_link']   # flat $297, no coupon
+coupon_link = config['coupon_link']       # $497, partner coupons work here
 
 template = open(template_path).read()
 
@@ -25,10 +26,12 @@ for variant in config['variants']:
     coupon = variant['coupon']
     label = variant['label']
     
-    content = template.replace(
-        f'prefilled_promo_code={template_coupon}',
-        f'prefilled_promo_code={coupon}'
-    )
+    # A partner page sells through its own coupon, so sales can be traced. No coupon: same link as the template.
+    content = template
+    if coupon:
+        content = template.replace(template_link, f'{coupon_link}?prefilled_promo_code={coupon}')
+        if content == template:
+            raise SystemExit(f'template_link not found in the template, {slug} would lose its coupon')
     
     os.makedirs(slug, exist_ok=True)
     with open(f'{slug}/index.html', 'w') as f:
