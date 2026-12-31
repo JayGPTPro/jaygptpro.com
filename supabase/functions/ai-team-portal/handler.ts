@@ -7,6 +7,7 @@
 // Access comes only from ai_team_enrollments, never from Stripe, so a second Stripe account
 // can feed the same list later.
 import { openings, type Schedule, zonedTime } from './schedule.ts';
+import { b, btn, code, esc, h, link, p, page, signature } from './mail.ts';
 
 export type Enrollment = { email: string; name: string | null; group_no: number | null; created_at: string; welcome_sent_at: string | null };
 export type Sale = { created_at: string; source: string | null; checkout_ref: string | null; group_no: number | null; amount_paid: number; currency: string; refunded_at: string | null };
@@ -36,25 +37,26 @@ export type Deps = {
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-form-secret', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
-const esc = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
 const cleanEmail = (v: unknown) => { const e = String(v ?? '').trim().toLowerCase(); return e.length < 255 && /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(e) ? e : ''; };
 const CODE_EVERY_MS = 45_000, CODE_WINDOW_MS = 6 * 3600_000, CODES_PER_WINDOW = 10;
 
-const wrap = (inner: string) => `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#222;max-width:560px">${inner}</div>`;
-const btn = (url: string, label: string) => `<p><a href="${esc(url)}" style="display:inline-block;background:#FFC64F;color:#0C1F21;text-decoration:none;font-weight:bold;padding:14px 24px;border-radius:999px">${esc(label)}</a></p>`;
+const WHY = `You're getting this because you joined the AI Team Challenge.`;
 
-export function codeMail(to: string, code: string): Mail {
-  return { to, subject: `${code} is your portal code`, html: wrap(`<p>Here's your code for the AI Team Challenge portal:</p><p style="font-size:32px;font-weight:bold;letter-spacing:6px;margin:16px 0">${esc(code)}</p><p>It works for one hour. If you asked for more than one, use the newest.</p><p>Didn't ask for a code? You can ignore this email.</p>`) };
+export function codeMail(to: string, digits: string): Mail {
+  return { to, subject: `${digits} is your portal code`, html: page('It works for one hour.',
+    p(`Here's your code for the AI Team Challenge portal:`) + code(digits)
+    + p('It works for one hour. If you asked for more than one, use the newest.')
+    + p(`Didn't ask for a code? You can ignore this email.`), 'Someone asked to sign in to the portal with this email address.') };
 }
 
 export function dayMail(e: Enrollment, n: number, day: any, portalUrl: string, tokens: (s: string) => string): Mail {
-  const first = String(e.name || '').trim().split(' ')[0], live = day.key === 'team';
-  return { to: e.email, subject: `Day ${n} is open. ${day.title}`, html: wrap(
-    `<p>Hi${first ? ' ' + esc(first) : ''},</p><p><b>Day ${n} is open: ${esc(day.title)}.</b></p><p>${esc(tokens(day.glance.outcome))}</p>`
-    + `<p><b>What you need:</b> ${esc(tokens(day.glance.bring))}</p>`
-    + (live ? `<p>Today we also meet live. The details come in a separate email, and there will be a recording.</p>` : '')
-    + btn(`${portalUrl}#/day/${n}`, `Open Day ${n}`)
-    + `<p>Stuck on a step? Ask Jay AI first. Still stuck? Write to me on WhatsApp.</p><p>Jay</p>`) };
+  const first = String(e.name || '').trim().split(' ')[0], live = day.key === 'team', url = `${portalUrl}#/day/${n}`;
+  return { to: e.email, subject: `Day ${n} is open. ${day.title}`, html: page(tokens(day.glance.outcome),
+    p(`Hi${first ? ' ' + esc(first) : ''},`) + h(`Day ${n} is open: ${esc(day.title)}`) + p(esc(tokens(day.glance.outcome)))
+    + p(`${b('What you need:')} ${esc(tokens(day.glance.bring))}`)
+    + (live ? p('Today we also meet live. The details come in a separate email, and there will be a recording.') : '')
+    + btn(url, `Open Day ${n}`)
+    + p(`Stuck on a step? Ask Jay AI first. Still stuck? ${link('https://wa.me/972535576816', 'Write to me on WhatsApp')}.`) + signature, WHY) };
 }
 
 /** What a student may see of a day that has not opened: enough for the menu and the preview card. */
@@ -173,7 +175,7 @@ export function createHandler(d: Deps) {
     // Stripe retries a failed welcome for days. If one is still missing after an hour, Jay should know.
     const stuck = all.filter((e) => !e.welcome_sent_at && now - Date.parse(e.created_at) > 3600_000);
     for (const e of stuck) {
-      report.push({ welcome_missing: e.email, note: await once(`welcome-missing:${e.email}`, { to: d.notifyTo, subject: `AI Team Challenge: ${e.email} paid and did not get the welcome email`, html: wrap(`<p>${esc(e.name)} (${esc(e.email)}) paid on ${esc(e.created_at.slice(0, 10))}, and the welcome email did not go out.</p><p>They can already sign in with that address:</p>${btn(d.portalUrl, 'The portal')}`) }, true) });   // to Jay, so the students' switch does not matter
+      report.push({ welcome_missing: e.email, note: await once(`welcome-missing:${e.email}`, { to: d.notifyTo, subject: `AI Team Challenge: ${e.email} paid and did not get the welcome email`, html: page('Send them the portal link yourself.', p(`${esc(e.name)} (${esc(e.email)}) paid on ${esc(e.created_at.slice(0, 10))}, and the welcome email did not go out.`) + p('They can already sign in with that address:') + btn(d.portalUrl, 'The portal'), 'A note to Jay from the portal.') }, true) });   // to Jay, so the students' switch does not matter
     }
     return json({ ok: true, armed, report });
   }

@@ -1066,7 +1066,7 @@ check('saved as Group 1', DB.ai_team_enrollments[0]?.group_no === 1 && DB.ai_tea
 check('no Donna row, no Donna or Wonka welcome', DB.allowed_emails.length === 0 && sendState.calls.length === 0);
 const teamMails = () => sendState.mails.filter((m: any) => m.to[0] === 'team@buyer.com');
 check('one mail to the buyer, one to Jay', teamMails().length === 1 && sendState.mails.length === 2);
-check('the mail has the Group 1 dates and the JayCademy name', teamMails()[0]?.html.includes('January 28') && teamMails()[0]?.from.includes('JayCademy') && !teamMails()[0]?.html.includes('Claude Code Challenge'));
+check('the mail has the Group 1 dates and the JayCademy name', teamMails()[0]?.html.includes('January 28 at 2 PM ET (9 PM in Israel)') && teamMails()[0]?.from.includes('JayCademy') && !teamMails()[0]?.html.includes('Claude Code Challenge'));
 
 console.log('\nTeam 2. Stripe sends it again, and the PaymentIntent event arrives');
 await post(teamSession('team@buyer.com'));

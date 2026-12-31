@@ -6,6 +6,7 @@ import Stripe from "https://esm.sh/stripe@17?target=deno";
 // Supabase bundler refuses imports from jaygptpro.com, so it cannot be fetched by URL.
 // test/run_test.ts fails if the two ever differ. Edit the site file, then copy it here.
 import "./cohort-calendar.js";
+import * as teamMail from "../ai-team-portal/mail.ts";   // the look of the AI Team Challenge emails
 
 // 20.11.2026 (Jay): the Skill opens Sunday 22.11 at 1 PM New York (18:00 UTC). Until then the buyer mail says when it
 // opens; from then on it is the normal "your kit is ready" mail. The kit page and the thanks page switch at the same minute.
@@ -363,28 +364,35 @@ function teamSource(session: any): string | null {
 // Who sold it: the name on the buyer's receipt depends on the Stripe account that took the payment.
 type Seller = 'JAY GPT PRO LLC' | 'JAYCADEMY INC';
 const TEAM_RECEIPT: Record<Seller, string> = {
-  'JAY GPT PRO LLC': "it comes from JAY GPT PRO LLC. That's my company. JayCademy is our new name.",
-  'JAYCADEMY INC': "it comes from JAYCADEMY INC. That's my company.",
+  'JAY GPT PRO LLC': "comes from JAY GPT PRO LLC. That's my company. JayCademy is our new name.",
+  'JAYCADEMY INC': "comes from JAYCADEMY INC. That's my company.",
 };
 
 function teamWelcomeMail(name: string, group: number | null, seller: Seller): { subject: string; html: string } {
-  const esc = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
   const g = group ? TEAM_GROUPS[group] : null;
   const first = String(name || '').trim().split(' ')[0];
-  const btn = (url: string, label: string) => `<p><a href="${esc(url)}" style="display:inline-block;background:#FFC64F;color:#0C1F21;text-decoration:none;font-weight:bold;padding:14px 24px;border-radius:999px">${label}</a></p>`;
-  const html = `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#222;max-width:560px">`
-    + `<p>Hi${first ? ' ' + esc(first) : ''},</p>`
-    + `<p>You're in! Welcome to the AI Team Challenge.</p>`
-    + (g ? `<p><b>You're in Group ${group}.</b><br>Day 1 to Day 5: ${g.days}.<br>Day 6, together with me: ${g.live}. I'll email you the time before Day 1.</p>`
-         : `<p>I'll email you the dates of your group.</p>`)
-    + (TEAM_PORTAL_URL
-        ? `<p><b>Start with Day 0 today.</b> You set up Claude Duet and meet Ask Jay AI. Sign in with this email address.</p>${btn(TEAM_PORTAL_URL, 'Open my portal')}`
-        : `<p><b>What happens next:</b> I'll send your portal link to this email address before Day 1. Day 0 is waiting for you there: you set up Claude Duet and meet Ask Jay AI.</p>`)
-    + (TEAM_WHATSAPP_URL ? `<p><b>Join the WhatsApp group.</b> It's my group for everyone who builds with Claude Code and Claude Duet.</p>${btn(TEAM_WHATSAPP_URL, 'Join the WhatsApp group')}` : '')
-    + `<p><b>Stuck during the challenge?</b> Ask Jay AI first. Still stuck? <a href="${TEAM_JAY_WHATSAPP}" style="color:#222">Write to me on WhatsApp</a>.</p>`
-    + `<p><b>One thing to check now:</b> you need a paid Claude plan with Duet. <a href="https://support.claude.com/en/articles/17631495-get-started-with-claude-duet" style="color:#222">See if it works on your account</a>.</p>`
-    + `<p><b>About your receipt:</b> ${TEAM_RECEIPT[seller]}</p>`
-    + `<p>Any question, just reply to this email.</p><p>Jay</p></div>`;
+  const { p, b, h, link, btn } = teamMail;
+  const html = teamMail.page(g ? `Start with Day 0 today. Day 1 opens ${g.start}.` : 'Start with Day 0 today.',
+    p(`Hi${first ? ' ' + teamMail.esc(first) : ''},`)
+    + p(`${b(`You're in!`)} Welcome to the AI Team Challenge.`)
+    + teamMail.teamPhoto(TEAM_PORTAL_URL)
+    + h('Start with Day 0 today')
+    + p('You set up Claude Duet and meet Ask Jay AI. Sign in with this email address.')
+    + btn(TEAM_PORTAL_URL, 'Open my portal')
+    + (g ? h(`You're in Group ${group}`)
+          + p(`📅 ${b('Day 1 to Day 5:')} ${g.days}. Each day opens at 9 AM ET (4 PM in Israel).`, 8)
+          + p(`📅 ${b('Day 6, together with me:')} ${g.live} at 2 PM ET (9 PM in Israel). I'll email you the link, and there will be a recording.`)
+         : p(`I'll email you the dates of your group.`))
+    + h('Join the WhatsApp group')
+    + p(`It's my group for everyone who builds with Claude Code and Claude Duet.`)
+    + p(link(TEAM_WHATSAPP_URL, '👉 Join the WhatsApp group'))
+    + h('Good to know')
+    + p(`${b('Check this now:')} you need a paid Claude plan with Duet. ${link('https://support.claude.com/en/articles/17631495-get-started-with-claude-duet', 'See if it works on your account')}.`)
+    + p(`${b('Stuck during the challenge?')} Ask Jay AI first. Still stuck? ${link(TEAM_JAY_WHATSAPP, 'Write to me on WhatsApp')}.`)
+    + p(`${b('Your receipt')} ${TEAM_RECEIPT[seller]}`)
+    + p(`${b('Did this email land in Promotions or Spam?')} Move it to Primary, so you don't miss the next ones.`)
+    + p('Any question, just reply to this email.')
+    + teamMail.signature, `You're getting this because you joined the AI Team Challenge.`);
   return { subject: g ? `You're in! The AI Team Challenge starts ${g.start}` : `You're in! Welcome to the AI Team Challenge`, html };
 }
 
@@ -395,7 +403,7 @@ async function mailUnknownSale(session: any): Promise<boolean> {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST', headers: { 'Authorization': `Bearer ${Deno.env.get('RESEND_API_KEY') || ''}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ from: TEAM_FROM, to: [TEAM_NOTIFY_TO], subject: 'A JayCademy payment was not recognized: enroll the buyer by hand',
-        html: `<p>${esc(session?.customer_details?.name)} (${esc(session?.customer_details?.email || session?.customer_email)}) paid ${bfMoney(session)} to JAYCADEMY INC.</p><p>The payment link has no project label, so nobody was enrolled and no welcome mail went out. Payment: ${esc(session?.payment_intent || session?.id)}</p>` }),
+        html: teamMail.page('Nobody was enrolled.', teamMail.p(`${esc(session?.customer_details?.name)} (${esc(session?.customer_details?.email || session?.customer_email)}) paid ${bfMoney(session)} to JAYCADEMY INC.`) + teamMail.p(`The payment link has no project label, so nobody was enrolled and no welcome mail went out. Payment: ${esc(session?.payment_intent || session?.id)}`), 'A note to Jay from the payment system.') }),
     });
     if (!res.ok) console.error('unknown sale notice failed:', res.status, await res.text());
     return res.ok;
@@ -446,10 +454,10 @@ async function enrollTeamBuyer(supabase: SupabaseClient, session: any, paymentLi
       return false;
     }
   }
-  const esc = (v: string) => v.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' } as Record<string, string>)[c]);
+  const { esc, p } = teamMail;
   const todo = [!email && 'No email on the payment: find the buyer in Stripe and write to them.', !group && 'The group is unknown: ask the buyer.', late && 'They bought a Group 1 link after Day 1 opened, so they are in Group 2.'].filter(Boolean).join(' ');
   await send(TEAM_NOTIFY_TO, `New AI Team Challenge student: ${name || email}${group ? `, Group ${group}` : ''}`,
-    `<p>${esc(name)} (${esc(email)})<br>${group ? `Group ${group}` : 'Group unknown'}<br>Came from: ${source || 'unknown'}<br>${bfMoney(session)}${seller === 'JAYCADEMY INC' ? ', paid to JAYCADEMY INC' : ''}</p><p>${todo || 'The welcome mail went out. Nothing to do.'}</p>`, email || TEAM_NOTIFY_TO);
+    teamMail.page(`Came from: ${source || 'unknown'}`, p(`${esc(name)} (${esc(email)})<br>${group ? `Group ${group}` : 'Group unknown'}<br>Came from: ${esc(source || 'unknown')}<br>${bfMoney(session)}${seller === 'JAYCADEMY INC' ? ', paid to JAYCADEMY INC' : ''}`) + p(todo || 'The welcome mail went out. Nothing to do.'), 'A note to Jay from the payment system.'), email || TEAM_NOTIFY_TO);
   return true;
 }
 

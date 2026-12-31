@@ -15,6 +15,7 @@ sed -e 's|import "jsr:@supabase/functions-js/edge-runtime.d.ts";||' \
     -e 's|import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";|import { createClient } from "./stub_supabase.ts";\ntype SupabaseClient = any;|' \
     -e 's|import Stripe from "https://esm.sh/stripe@17?target=deno";|import Stripe from "./stub_stripe.ts";|' \
     -e 's|import "./cohort-calendar.js";|import "../cohort-calendar.js";|' \
+    -e 's|"../ai-team-portal/mail.ts"|"../../ai-team-portal/mail.ts"|' \
     "$SRC" > index.ts
 deno run --allow-net --allow-env --allow-read --no-check run_test.ts
 # The two Stripe accounts need the signing secrets set, so they run on their own.
