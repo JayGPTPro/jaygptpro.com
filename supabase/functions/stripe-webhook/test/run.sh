@@ -17,3 +17,5 @@ sed -e 's|import "jsr:@supabase/functions-js/edge-runtime.d.ts";||' \
     -e 's|import "./cohort-calendar.js";|import "../cohort-calendar.js";|' \
     "$SRC" > index.ts
 deno run --allow-net --allow-env --allow-read --no-check run_test.ts
+# The two Stripe accounts need the signing secrets set, so they run on their own.
+if [ "${1:-}" = "" ]; then deno run --allow-net --allow-env --allow-read --no-check two_accounts_test.ts; fi

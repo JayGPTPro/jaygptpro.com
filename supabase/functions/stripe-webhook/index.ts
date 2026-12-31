@@ -16,6 +16,9 @@ const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const stripeKey = Deno.env.get('STRIPE_SECRET_KEY') || '';
 const webhookSecret = Deno.env.get('STRIPE_WEBHOOK_SECRET') || '';
+// The second Stripe account, JAYCADEMY INC. Each account signs with its own secret, so the
+// secret that verifies an event also says which account sent it. Empty: only the old account works.
+const webhookSecretNew = (Deno.env.get('STRIPE_WEBHOOK_SECRET_JAYCADEMY') || '').trim();
 // EDGE_SHARED_SECRET, not FORM_SYNC_SECRET (16.9.2026). FORM_SYNC_SECRET's value is
 // hardcoded in donna-challenge/admin.html, which is served publicly, so anyone who
 // viewed that page's source held a key to every edge function. The public value now
@@ -357,7 +360,14 @@ function teamSource(session: any): string | null {
   return /^[a-z0-9_-]{1,40}$/.test(raw) ? raw : null;
 }
 
-function teamWelcomeMail(name: string, group: number | null): { subject: string; html: string } {
+// Who sold it: the name on the buyer's receipt depends on the Stripe account that took the payment.
+type Seller = 'JAY GPT PRO LLC' | 'JAYCADEMY INC';
+const TEAM_RECEIPT: Record<Seller, string> = {
+  'JAY GPT PRO LLC': "it comes from JAY GPT PRO LLC. That's my company. JayCademy is our new name.",
+  'JAYCADEMY INC': "it comes from JAYCADEMY INC. That's my company.",
+};
+
+function teamWelcomeMail(name: string, group: number | null, seller: Seller): { subject: string; html: string } {
   const esc = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
   const g = group ? TEAM_GROUPS[group] : null;
   const first = String(name || '').trim().split(' ')[0];
@@ -373,13 +383,27 @@ function teamWelcomeMail(name: string, group: number | null): { subject: string;
     + (TEAM_WHATSAPP_URL ? `<p><b>Join the WhatsApp group.</b> It's my group for everyone who builds with Claude Code and Claude Duet.</p>${btn(TEAM_WHATSAPP_URL, 'Join the WhatsApp group')}` : '')
     + `<p><b>Stuck during the challenge?</b> Ask Jay AI first. Still stuck? <a href="${TEAM_JAY_WHATSAPP}" style="color:#222">Write to me on WhatsApp</a>.</p>`
     + `<p><b>One thing to check now:</b> you need a paid Claude plan with Duet. <a href="https://support.claude.com/en/articles/17631495-get-started-with-claude-duet" style="color:#222">See if it works on your account</a>.</p>`
-    + `<p><b>About your receipt:</b> it comes from JAY GPT PRO LLC. That's my company. JayCademy is our new name.</p>`
+    + `<p><b>About your receipt:</b> ${TEAM_RECEIPT[seller]}</p>`
     + `<p>Any question, just reply to this email.</p><p>Jay</p></div>`;
   return { subject: g ? `You're in! The AI Team Challenge starts ${g.start}` : `You're in! Welcome to the AI Team Challenge`, html };
 }
 
+// A paid checkout on the new account that carries no challenge metadata: nobody was enrolled.
+async function mailUnknownSale(session: any): Promise<boolean> {
+  const esc = (v: unknown) => String(v ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' } as Record<string, string>)[c]);
+  try {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST', headers: { 'Authorization': `Bearer ${Deno.env.get('RESEND_API_KEY') || ''}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: TEAM_FROM, to: [TEAM_NOTIFY_TO], subject: 'A JayCademy payment was not recognized: enroll the buyer by hand',
+        html: `<p>${esc(session?.customer_details?.name)} (${esc(session?.customer_details?.email || session?.customer_email)}) paid ${bfMoney(session)} to JAYCADEMY INC.</p><p>The payment link has no project label, so nobody was enrolled and no welcome mail went out. Payment: ${esc(session?.payment_intent || session?.id)}</p>` }),
+    });
+    if (!res.ok) console.error('unknown sale notice failed:', res.status, await res.text());
+    return res.ok;
+  } catch (e) { console.error('unknown sale notice error:', e); return false; }
+}
+
 // Saves the purchase, mails the buyer once, then tells Jay. False = answer 500 so Stripe retries.
-async function enrollTeamBuyer(supabase: SupabaseClient, session: any, paymentLinkId: string, paidAt: number): Promise<boolean> {
+async function enrollTeamBuyer(supabase: SupabaseClient, session: any, paymentLinkId: string, paidAt: number, seller: Seller): Promise<boolean> {
   const key = Deno.env.get('RESEND_API_KEY') || '';
   if (!key) { console.error('AI Team Challenge: RESEND_API_KEY is not set.'); return false; }
   const paymentId = String(session?.payment_intent || session?.id || '');
@@ -416,7 +440,7 @@ async function enrollTeamBuyer(supabase: SupabaseClient, session: any, paymentLi
   if (claimErr) { console.error('ai_team_enrollments claim failed:', claimErr); return false; }
   if (!Array.isArray(claimed) || !claimed.length) return true;   // a Stripe retry, already handled
   if (email) {
-    const mail = teamWelcomeMail(name, group);
+    const mail = teamWelcomeMail(name, group, seller);
     if (!(await send(email, mail.subject, mail.html, TEAM_NOTIFY_TO))) {
       await supabase.from('ai_team_enrollments').update({ welcome_sent_at: null }).eq('payment_id', paymentId);
       return false;
@@ -425,7 +449,7 @@ async function enrollTeamBuyer(supabase: SupabaseClient, session: any, paymentLi
   const esc = (v: string) => v.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' } as Record<string, string>)[c]);
   const todo = [!email && 'No email on the payment: find the buyer in Stripe and write to them.', !group && 'The group is unknown: ask the buyer.', late && 'They bought a Group 1 link after Day 1 opened, so they are in Group 2.'].filter(Boolean).join(' ');
   await send(TEAM_NOTIFY_TO, `New AI Team Challenge student: ${name || email}${group ? `, Group ${group}` : ''}`,
-    `<p>${esc(name)} (${esc(email)})<br>${group ? `Group ${group}` : 'Group unknown'}<br>Came from: ${source || 'unknown'}<br>${bfMoney(session)}</p><p>${todo || 'The welcome mail went out. Nothing to do.'}</p>`, email || TEAM_NOTIFY_TO);
+    `<p>${esc(name)} (${esc(email)})<br>${group ? `Group ${group}` : 'Group unknown'}<br>Came from: ${source || 'unknown'}<br>${bfMoney(session)}${seller === 'JAYCADEMY INC' ? ', paid to JAYCADEMY INC' : ''}</p><p>${todo || 'The welcome mail went out. Nothing to do.'}</p>`, email || TEAM_NOTIFY_TO);
   return true;
 }
 
@@ -983,20 +1007,47 @@ Deno.serve(async (req: Request) => {
     // would make verification impossible.
     const raw = await req.text();
     let event: any;
+    let seller: Seller = 'JAY GPT PRO LLC';
     if (webhookSecret && stripeForSig) {
       const sig = req.headers.get('stripe-signature');
       if (!sig) return new Response(JSON.stringify({ error: 'missing stripe-signature' }), { status: 400 });
       try {
         event = await stripeForSig.webhooks.constructEventAsync(raw, sig, webhookSecret, undefined, cryptoProvider);
       } catch (e) {
-        console.error('Stripe signature verification FAILED:', String(e));
-        return new Response(JSON.stringify({ error: 'bad signature' }), { status: 400 });
+        try {
+          if (!webhookSecretNew) throw e;
+          event = await stripeForSig.webhooks.constructEventAsync(raw, sig, webhookSecretNew, undefined, cryptoProvider);
+          seller = 'JAYCADEMY INC';
+        } catch (e2) {
+          console.error('Stripe signature verification FAILED:', String(e2));
+          return new Response(JSON.stringify({ error: 'bad signature' }), { status: 400 });
+        }
       }
     } else {
       console.warn('STRIPE_WEBHOOK_SECRET is not set: accepting this webhook UNVERIFIED. Anyone who knows this URL can forge a purchase. Set the secret.');
       event = JSON.parse(raw);
     }
     const supabase = createClient(supabaseUrl, supabaseKey);
+
+    // The new account sells only the AI Team Challenge. Nothing else from it may reach the course
+    // flow below: an unknown product there becomes a Donna cohort, and the line-items lookup uses
+    // the old account's key. A paid checkout without the challenge's metadata goes to Jay by mail.
+    if (seller === 'JAYCADEMY INC') {
+      const o = event.data?.object || {};
+      const isCheckout = event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded';
+      // A full refund whose charge lost its label (set on the link, but not on the payment) still closes the seat.
+      if (event.type === 'charge.refunded' && o.refunded === true && String(o.metadata?.project || '') !== TEAM_PROJECT) {
+        const { error } = await supabase.from('ai_team_enrollments').update({ refunded_at: new Date().toISOString() }).eq('payment_id', o.payment_intent || o.id);
+        if (error) { console.error('ai_team_enrollments refund failed:', error); return new Response(JSON.stringify({ error: 'ai team refund failed' }), { status: 500 }); }
+      }
+      // A dispute has no project label. Its branch finds the seat by payment id, so it may go on.
+      if (String(o.metadata?.project || '') !== TEAM_PROJECT && !event.type.startsWith('charge.dispute.')) {
+        if (isCheckout && String(o.payment_status || 'paid') === 'paid' && !(await mailUnknownSale(o))) {
+          return new Response(JSON.stringify({ error: 'unknown sale, notice failed' }), { status: 500 });
+        }
+        return new Response(JSON.stringify({ received: true, skipped: 'new account, not the challenge' }), { headers: { 'Content-Type': 'application/json' } });
+      }
+    }
 
     if (event.type === 'charge.refunded') {
       const charge = event.data.object;
@@ -1069,7 +1120,9 @@ Deno.serve(async (req: Request) => {
         }
         if ((lost || won) && row?.email) await reconcileAccessFor(supabase, row.email, row.round);
         // The AI Team Challenge reads its own table. For every other product this matches no row.
-        if (lost || won) {
+        // An inquiry that closed never took the money, so it reopens nothing: a full refund is one way
+        // to close it, and that refund must stay.
+        if (lost || (won && status !== 'warning_closed')) {
           const { error: teamErr } = await supabase.from('ai_team_enrollments').update({ refunded_at: lost ? new Date().toISOString() : null }).eq('payment_id', paymentId);
           if (teamErr) { console.error('ai_team_enrollments dispute failed:', teamErr); return new Response(JSON.stringify({ error: 'ai team dispute failed' }), { status: 500 }); }
         }
@@ -1182,7 +1235,7 @@ Deno.serve(async (req: Request) => {
 
     // AI Team Challenge, routes 1 and 2: the metadata, and the payment link.
     if (String(bfMeta.project || '') === TEAM_PROJECT || (paymentLinkId && TEAM_PLINKS[paymentLinkId])) {
-      if (isSessionEvent && !(await enrollTeamBuyer(supabase, event.data.object, paymentLinkId, event.created))) {
+      if (isSessionEvent && !(await enrollTeamBuyer(supabase, event.data.object, paymentLinkId, event.created, seller))) {
         return new Response(JSON.stringify({ error: 'ai team enrollment failed' }), { status: 500 });
       }
       return new Response(JSON.stringify({ received: true, project: TEAM_PROJECT }), { headers: { 'Content-Type': 'application/json' } });
@@ -1215,7 +1268,7 @@ Deno.serve(async (req: Request) => {
     }
     // AI Team Challenge, route 3: the product, for a payment link without metadata.
     if (sessionProductIds.some(id => TEAM_PRODUCTS.has(id))) {
-      if (isSessionEvent && !(await enrollTeamBuyer(supabase, event.data.object, paymentLinkId, event.created))) {
+      if (isSessionEvent && !(await enrollTeamBuyer(supabase, event.data.object, paymentLinkId, event.created, seller))) {
         return new Response(JSON.stringify({ error: 'ai team enrollment failed' }), { status: 500 });
       }
       return new Response(JSON.stringify({ received: true, project: TEAM_PROJECT }), { headers: { 'Content-Type': 'application/json' } });
