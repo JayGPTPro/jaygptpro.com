@@ -27,13 +27,10 @@ for variant in config['variants']:
     label = variant['label']
     
     # A partner page sells through its own coupon, so sales can be traced. No coupon: same link as the template.
-    # The template itself redirects to jaycademy.com since 30.12.2026. A page without a coupon does too. A partner page must not:
-    # the new page has no partner coupon.
     content = template
     if coupon:
-        template_plain = re.sub(r'<script id="jc-redirect">.*?</noscript>(<link rel="canonical"[^>]*>)?', '', template, flags=re.S)
-        content = template_plain.replace(template_link, f'{coupon_link}?prefilled_promo_code={coupon}')
-        if content == template_plain:
+        content = template.replace(template_link, f'{coupon_link}?prefilled_promo_code={coupon}')
+        if content == template:
             raise SystemExit(f'template_link not found in the template, {slug} would lose its coupon')
     
     os.makedirs(slug, exist_ok=True)
