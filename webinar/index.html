@@ -147,7 +147,11 @@ try{const r=await fetch("webinar.json",{cache:"no-cache"});if(!r.ok)throw 0;W=aw
 catch{$("fine").textContent="The dates didn’t load. Please refresh the page."}
 if(W){
   if(W.title)$("title").textContent=W.title;
-  const open=W.sessions.filter(s=>+new Date(s.start)+W.minutes*6e4>Date.now());
+  // A date with a "code" isn't public yet: it shows alone, only through its own link (?jan13), also when the visitor comes back
+  // from the ordinary form below. To publish it, delete the code in webinar.json. Its link then shows every open date.
+  let back;try{back=JSON.parse(sessionStorage.getItem("jg-form"))?.zoomId}catch{}
+  const q=new URLSearchParams(location.search),live=W.sessions.filter(s=>+new Date(s.start)+W.minutes*6e4>Date.now());
+  const own=live.filter(s=>s.code&&(q.has(s.code)||s.zoomId===back)),open=own.length?own:live.filter(s=>!s.code);
   if(!open.length)$("fine").textContent="This webinar is over.";
   else start(open);
 }

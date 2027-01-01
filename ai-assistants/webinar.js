@@ -4,7 +4,7 @@
  const PAGE='https://jaygptpro.com/webinar/',KEY='webinar-invite',NY='America/New_York'
  let W
  try{const r=await fetch('../webinar/webinar.json',{cache:'no-cache'});if(!r.ok)return;W=await r.json()}catch{return}
- const open=(W.sessions||[]).filter(s=>+new Date(s.start)+W.minutes*6e4>Date.now())
+ const open=(W.sessions||[]).filter(s=>!s.code&&+new Date(s.start)+W.minutes*6e4>Date.now())
  if(!open.length)return
  const el=(tag,cls,...kids)=>{const e=document.createElement(tag);if(cls)e.className=cls;e.append(...kids);return e}
  const fmt=(s,o)=>new Intl.DateTimeFormat('en-US',{...o,timeZone:NY}).format(new Date(s.start))
