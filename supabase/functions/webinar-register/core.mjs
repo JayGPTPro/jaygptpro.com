@@ -113,28 +113,33 @@ export function makeZoom({ accountId, clientId, clientSecret }, fetchFn = fetch)
  * @param {Request} req
  * @param {{ config: () => Promise<any>, register: (id: string, who: { email: string, firstName: string }) => Promise<{ registrantId: string, joinUrl: string | null }>,
  *   store: { find: (id: string, email: string) => Promise<boolean>, save: (row: Record<string, unknown>) => Promise<void> },
- *   originOk: (origin: string | null) => boolean, allow?: (who: string) => boolean, log?: (line: string) => void }} deps
+ *   originOk: (origin: string | null) => boolean, allow?: (who: string) => boolean, log?: (line: string) => void, page?: string }} deps
  * @returns {Promise<Response>}
  */
-export async function handle(req, { config, register, store, originOk, allow = () => true, log = console.log }) {
+export async function handle(req, { config, register, store, originOk, allow = () => true, log = console.log, page = 'https://jaygptpro.com/webinar/' }) {
   const origin = req.headers.get('origin');
   /** @type {Record<string, string>} */
   const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', Vary: 'Origin' };
   if (origin && originOk(origin)) {
     Object.assign(headers, { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'content-type' });
   }
-  const send = (/** @type {number} */ status, /** @type {unknown} */ body) => new Response(JSON.stringify(body), { status, headers });
+  // Some browsers' blockers stop the page's background request. The page then sends an ordinary form, which arrives here
+  // as a page visit, so the answer is a way back to the page. Its address carries the outcome only, nothing personal.
+  const isForm = req.method === 'POST' && /^application\/x-www-form-urlencoded\b/.test(req.headers.get('content-type') || '');
+  const send = (/** @type {number} */ status, /** @type {any} */ body) => isForm
+    ? new Response(null, { status: 303, headers: { Location: `${page}#${body.ok ? (body.already ? 'already' : 'registered') : `error-${body.error}`}`, 'Cache-Control': 'no-store' } })
+    : new Response(JSON.stringify(body), { status, headers });
   try {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     if (req.method !== 'POST') throw new HttpError(405, 'method_not_allowed');
     if (!originOk(origin)) throw new HttpError(401, 'wrong_origin');
-    if (!/^application\/json\b/.test(req.headers.get('content-type') || '')) throw new HttpError(415, 'json_only');
+    if (!isForm && !/^application\/json\b/.test(req.headers.get('content-type') || '')) throw new HttpError(415, 'json_only');
     if (!allow((req.headers.get('x-forwarded-for') || '').split(',')[0].trim())) throw new HttpError(429, 'slow_down');
 
     const raw = await req.text();
     if (raw.length > MAX_BODY) throw new HttpError(413, 'too_large');
     /** @type {any} */ let data;
-    try { data = JSON.parse(raw); } catch { throw new HttpError(400, 'bad_json'); }
+    try { data = isForm ? Object.fromEntries(new URLSearchParams(raw)) : JSON.parse(raw); if (isForm) data.utm = JSON.parse(data.utm || '{}'); } catch { throw new HttpError(400, 'bad_json'); }
     const str = (/** @type {unknown} */ v) => (typeof v === 'string' ? v.trim() : '');
 
     const ips = (req.headers.get('x-forwarded-for') || '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -168,6 +173,7 @@ export async function handle(req, { config, register, store, originOk, allow = (
     for (const k of UTM) { const v = str(data?.utm?.[k]).slice(0, 100); if (v) utm[k] = v; }
     await store.save({ zoom_meeting_id: zoomId, session_start: session.start, first_name: firstName, email, zoom_registrant_id: zoom.registrantId, utm })
       .catch(() => log('store save failed'));
+    if (isForm) log('registered by form');
     return send(200, { ok: true, joinUrl: zoom.joinUrl });
   } catch (e) {
     if (e instanceof HttpError) { log(`refused ${e.code}`); return send(e.status, { error: e.code }); }

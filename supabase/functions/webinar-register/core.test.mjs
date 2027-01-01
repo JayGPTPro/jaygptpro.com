@@ -102,3 +102,19 @@ test('config: a failed refresh keeps the last good dates', async () => {
   let up = true; const c = makeConfig('u', async () => up ? json(200, CONFIG) : json(500, {}), 0);
   await c(1); up = false; assert.equal((await c(9e9)).sessions.length, 4);
 });
+test('ordinary form, for browsers that block the request: same checks, back to the page with the outcome only', async () => {
+  const s = setup(), send = async (change = {}, headers = {}) => {
+    const r = await handle(new Request('https://x.test/webinar-register', { method: 'POST', headers: { origin: SITE, 'content-type': 'application/x-www-form-urlencoded', ...headers },
+      body: new URLSearchParams({ ...good, utm: JSON.stringify(good.utm), ...change }).toString() }), s.deps);
+    return [r.status, r.headers.get('location')];
+  };
+  assert.deepEqual(await send(), [303, `${SITE}/webinar/#registered`]);
+  assert.equal(s.rows[0].email, 'dana@example.com'); assert.equal(s.rows[0].utm.source, 'whatsapp');
+  assert.deepEqual(await send(), [303, `${SITE}/webinar/#already`]);
+  assert.deepEqual(await send({ zoomId: '111' }), [303, `${SITE}/webinar/#registered`]);
+  assert.deepEqual(await send({ tz: 'Asia/Karachi' }), [303, `${SITE}/webinar/#error-region`]);
+  assert.deepEqual(await send({ email: 'x' }), [303, `${SITE}/webinar/#error-bad_email`]);
+  assert.deepEqual(await send({ utm: '{' }), [303, `${SITE}/webinar/#error-bad_json`]);
+  assert.deepEqual(await send({}, { origin: 'https://evil.test' }), [303, `${SITE}/webinar/#error-wrong_origin`]);
+  assert.equal(s.calls.length, 2);
+});
