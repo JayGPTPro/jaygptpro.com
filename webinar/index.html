@@ -190,14 +190,49 @@ function start(open){
     go.disabled=true;go.textContent="Registering…";
     const reset=()=>{go.disabled=false;go.textContent="Register Now"};
     let status=0,out={};
+    const body={zoomId:s.zoomId,firstName:name,email:mail,website:$("trap").value,utm,tz:Intl.DateTimeFormat().resolvedOptions().timeZone||""};
     if(!W.endpoint)out={ok:true,preview:true};
-    else try{
-      const r=await fetch(W.endpoint,{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(20000),
-        body:JSON.stringify({zoomId:s.zoomId,firstName:name,email:mail,website:$("trap").value,utm,tz:Intl.DateTimeFormat().resolvedOptions().timeZone})});
-      status=r.status;out=await r.json();
-    }catch{}
+    // A failed try is repeated once. Registering the same person twice is safe: the server knows them.
+    else for(let i=0;i<2&&(!status||status>=500);i++){
+      if(i)await new Promise(r=>setTimeout(r,1200));
+      try{
+        const r=await fetch(W.endpoint,{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout?.(12000),body:JSON.stringify(body)});
+        status=r.status;out=await r.json();
+      }catch{}
+    }
+    if(!status&&navigator.onLine!==false&&byForm(body,s))return;
     reset();
+    show(s,mail,status,out);
+  });
+
+  // An ad blocker or a strict network can stop the request above before it leaves the browser.
+  // The same details then go as an ordinary form, and the server sends the visitor back here with the outcome after the #.
+  function byForm(body,s){
+    try{sessionStorage.setItem("jg-form",JSON.stringify({zoomId:s.zoomId,mail:body.email,name:body.firstName}))}catch{return false}
+    window.gtag?.("event","webinar_form_fallback");
+    const f=document.createElement("form");f.method="POST";f.action=W.endpoint;f.hidden=true;
+    for(const [k,v] of Object.entries({...body,utm:JSON.stringify(body.utm)})){const i=document.createElement("input");i.type="hidden";i.name=k;i.value=v;f.append(i)}
+    document.body.append(f);f.submit();
+    return true;
+  }
+  // No outcome in the address means the visitor pressed Back from a page that didn't open: offer Zoom.
+  addEventListener("pageshow",returned);
+  function returned(){
+    const back=location.hash.match(/^#(registered|already|error-(\w+))$/);
+    if(back)history.replaceState(null,"",location.pathname+location.search);
+    let was;try{was=JSON.parse(sessionStorage.getItem("jg-form"));sessionStorage.removeItem("jg-form")}catch{}
+    const i=open.findIndex(x=>x.zoomId===was?.zoomId);
+    if(i<0)return;
+    $("dates").querySelectorAll("input")[i].checked=true;$("first").value=was.name;$("email").value=was.mail;
+    $("go").disabled=false;$("go").textContent="Register Now";
+    show(open[i],was.mail,back?.[2]==="slow_down"?429:back?200:0,back&&!back[2]?{ok:true,already:back[1]==="already"}:{error:back?.[2]});
+  }
+
+  function show(s,mail,status,out){
+    const first=$("first"),email=$("email");
     if(!out.ok){
+      window.gtag?.("event","webinar_form_error",{reason:out.error||"no_answer"});
+      if(out.error==="bad_name")return fail("Please enter just your first name.",first);
       if(out.error==="bad_email")return fail("Please check your email address.",email);
       if(out.error==="region")return fail("Registration isn’t available in your region.");
       if(out.error==="full")return fail("This date is full. Please choose another one.");
@@ -217,7 +252,7 @@ function start(open){
     if(group){$("wa").href=wa;$("next").hidden=false}
     $("open").hidden=true;$("done").hidden=false;$("yes").focus();
     if(!out.preview&&!out.already){window.gtag?.("event","generate_lead",{method:"webinar"});window.fbq?.("track","CompleteRegistration")}
-  });
+  }
 }
 </script>
 </body>
