@@ -216,7 +216,9 @@ function start(open){
     return true;
   }
   // No outcome in the address means the visitor pressed Back from a page that didn't open: offer Zoom.
-  addEventListener("pageshow",returned);
+  // Checked now, and again when the browser brings back a kept copy of this page.
+  returned();
+  addEventListener("pageshow",ev=>{if(ev.persisted)returned()});
   function returned(){
     const back=location.hash.match(/^#(registered|already|error-(\w+))$/);
     if(back)history.replaceState(null,"",location.pathname+location.search);
