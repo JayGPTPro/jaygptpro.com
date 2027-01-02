@@ -1,7 +1,8 @@
-// The AI Team Challenge portal's server. Three jobs:
+// The AI Team Challenge portal's server. Its jobs:
 //   code     a buyer types the email they paid with and gets a sign-in code
 //   content  a signed-in student gets their group's lessons: open days in full, later days as a title and a preview
 //   file     one of the open days' practice files
+//   spots    places left in each group, for the sales page (no sign-in)
 // and, behind the shared secret, the cron's job:
 //   daily    the "Day N is open" mails, and a note to Jay when a buyer never got the welcome mail
 // Access comes only from ai_team_enrollments, never from Stripe, so a second Stripe account
@@ -39,6 +40,8 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 const cleanEmail = (v: unknown) => { const e = String(v ?? '').trim().toLowerCase(); return e.length < 255 && /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(e) ? e : ''; };
 const CODE_EVERY_MS = 45_000, CODE_WINDOW_MS = 6 * 3600_000, CODES_PER_WINDOW = 10;
+
+const SPOTS = 50, TELL = 10;   // people per group, and from how many places left the sales page says the number
 
 const WHY = `You're getting this because you joined the AI Team Challenge.`;
 
@@ -123,7 +126,7 @@ export function createHandler(d: Deps) {
     return json({
       email: s.email, staff: s.staff, group: s.group, serverNow: d.now(), opens, schedule: schedule.groups[String(s.group)],
       content: { ...base, days: order.map((k) => isOpen(k) ? stored[`day:${k}`] : preview(stored[`day:${k}`])),
-        practiceFiles: base.practiceFiles.filter((f: any) => isOpen(f.day)) },
+        practiceFiles: base.practiceFiles.filter((f: any) => (s.staff || !f.staff) && isOpen(f.day)) },
     });
   }
 
@@ -132,7 +135,7 @@ export function createHandler(d: Deps) {
     if (s.fail) return s.fail;
     const { base, isOpen } = await load(s.group!, s.staff!);
     const f = base.practiceFiles.find((x: any) => x.file === body.name);
-    if (!f || !isOpen(f.day)) return json({ error: 'no_file' }, 404);
+    if (!f || (f.staff && !s.staff) || !isOpen(f.day)) return json({ error: 'no_file' }, 404);
     const key = `file:${f.file}`, stored = await d.content([key]);
     return stored[key] ? json({ name: f.file, text: stored[key].text }) : json({ error: 'no_file' }, 404);
   }
@@ -144,6 +147,21 @@ export function createHandler(d: Deps) {
     if (!s.staff) return json({ error: 'not_staff' }, 403);
     return json({ sales: (await d.sales()).filter((r) => r.source !== 'test').map((r) => ({
       at: r.created_at, source: r.source, ref: r.checkout_ref, group: r.group_no, amount: r.amount_paid, currency: r.currency, refunded: !!r.refunded_at })) });
+  }
+
+  /** For the sales page, without sign-in: places left per group. null while more than TELL are left. */
+  let counted: { at: number; left: (number | null)[] } | null = null;
+  async function spots() {
+    if (!counted || d.now() - counted.at >= 30_000) {
+      const { schedule } = await d.content(['schedule']);
+      if (!schedule) throw new Error('schedule is missing from ai_team_content');
+      const sold = (await d.sales()).filter((r) => !r.refunded_at && r.source !== 'test');
+      counted = { at: d.now(), left: Object.keys((schedule as Schedule).groups).map((g) => {
+        const left = Math.max(0, SPOTS - sold.filter((r) => r.group_no === Number(g)).length);
+        return left > TELL ? null : left;
+      }) };
+    }
+    return json({ left: counted.left });
   }
 
   async function daily() {
@@ -188,6 +206,7 @@ export function createHandler(d: Deps) {
       if (body.action === 'code') return await sendCode(body);
       if (body.action === 'content') return await content(req);
       if (body.action === 'file') return await file(req, body);
+      if (body.action === 'spots') return await spots();
       if (body.action === 'sales') return await sales(req);
       if (body.action === 'daily' && d.secret && req.headers.get('x-form-secret') === d.secret) return await daily();
       return json({ error: 'sign_in' }, 401);

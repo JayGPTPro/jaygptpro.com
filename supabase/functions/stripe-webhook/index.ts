@@ -377,7 +377,7 @@ function teamWelcomeMail(name: string, group: number | null, seller: Seller): { 
     + p(`${b(`You're in!`)} Welcome to the AI Team Challenge.`)
     + teamMail.teamPhoto(TEAM_PORTAL_URL)
     + h('Start with Day 0 today')
-    + p('You set up Claude Duet and meet Ask Jay AI. Sign in with this email address.')
+    + p('You set up Claude Duet on your computer and your phone. Sign in with this email address.')
     + btn(TEAM_PORTAL_URL, 'Open my portal')
     + (g ? h(`You're in Group ${group}`)
           + p(`📅 ${b('Day 1 to Day 5:')} ${g.days}. Each day opens at 9 AM ET (4 PM in Israel).`, 8)
